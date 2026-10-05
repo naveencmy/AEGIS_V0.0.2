@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { endpoints } from '../lib/api';
+import { getErrorMessage } from '../lib/utils';
 
 export function useAudit(auditId = null) {
   const [auditData, setAuditData] = useState(null);
@@ -15,7 +16,7 @@ export function useAudit(auditId = null) {
       setAuditData(res.data);
       return res.data;
     } catch (err) {
-      setError(err.response?.data?.detail || err.message);
+      setError(getErrorMessage(err, 'Failed to fetch audit data'));
     } finally {
       setLoading(false);
     }
@@ -31,7 +32,7 @@ export function useAudit(auditId = null) {
       });
       return res.data;
     } catch (err) {
-      setError(err.response?.data?.detail || err.message);
+      setError(getErrorMessage(err, 'Failed to trigger audit'));
       throw err;
     } finally {
       setLoading(false);

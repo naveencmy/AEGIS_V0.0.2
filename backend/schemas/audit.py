@@ -17,11 +17,17 @@ from pydantic import BaseModel, Field, field_validator
 
 class DeviceUploadResponse(BaseModel):
     id: uuid.UUID
+    device_config_id: Optional[uuid.UUID] = None
     vendor: str
     device_name: Optional[str] = None
     device_type: str = "firewall"
     filename: Optional[str] = None
     created_at: datetime
+
+    def __init__(self, **data):
+        super().__init__(**data)
+        if not self.device_config_id:
+            self.device_config_id = self.id
 
     model_config = {"from_attributes": True}
 

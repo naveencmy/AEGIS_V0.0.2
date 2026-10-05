@@ -81,3 +81,17 @@ export async function copyToClipboard(text) {
   }
   return false;
 }
+
+export function getErrorMessage(err, fallback = "An unexpected error occurred.") {
+  if (!err) return fallback;
+  const detail = err.response?.data?.detail ?? err.message;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => (typeof d === "string" ? d : d.msg || JSON.stringify(d))).join("; ");
+  }
+  if (detail && typeof detail === "object") {
+    return detail.message || JSON.stringify(detail);
+  }
+  return fallback;
+}
+

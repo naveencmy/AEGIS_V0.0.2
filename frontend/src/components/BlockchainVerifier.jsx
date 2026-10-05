@@ -15,7 +15,7 @@ import {
   FileCode2,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
-import { cn, formatDate, copyToClipboard } from '../lib/utils';
+import { cn, formatDate, copyToClipboard, getErrorMessage } from '../lib/utils';
 
 export function BlockchainVerifier({ initialAuditId = null }) {
   const [blocks, setBlocks] = useState([]);
@@ -68,7 +68,7 @@ export function BlockchainVerifier({ initialAuditId = null }) {
       setVerifyResult({
         status: 'ERROR',
         is_valid: false,
-        message: err.response?.data?.detail || 'Failed to verify audit against evidence ledger.',
+        message: getErrorMessage(err, 'Failed to verify audit against evidence ledger.'),
       });
     } finally {
       setVerifyingAudit(false);

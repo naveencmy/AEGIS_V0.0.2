@@ -89,3 +89,4 @@ package-lock.json
 *.tmp
 *.temp
 scratch/
+documents/*

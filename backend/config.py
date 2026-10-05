@@ -25,10 +25,10 @@ class Settings(BaseSettings):
 
     # ── Database ───────────────────────────────────────────────────────────
     DATABASE_URL: str = (
-        "postgresql+asyncpg://aegis:aegis_secure_pass_2026@localhost:5432/aegis_ntro"
+        "postgresql+asyncpg://aegis:aegis_secure_pass_2026@localhost:5434/aegis_ntro"
     )
     POSTGRES_HOST: str = "localhost"
-    POSTGRES_PORT: int = 5432
+    POSTGRES_PORT: int = 5434
     POSTGRES_USER: str = "aegis"
     POSTGRES_PASSWORD: str = "aegis_secure_pass_2026"
     POSTGRES_DB: str = "aegis_ntro"

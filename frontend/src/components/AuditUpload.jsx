@@ -17,7 +17,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
-import { cn } from '../lib/utils';
+import { cn, getErrorMessage } from '../lib/utils';
 
 const VENDORS = [
   { id: 'cisco_asa',   label: 'Cisco ASA',          sub: 'Adaptive Security Appliance', icon: Shield },
@@ -192,7 +192,7 @@ export function AuditUpload({ onAuditCreated }) {
       formData.append('device_name', deviceName || 'UNNAMED-APPLIANCE');
 
       const uploadRes = await endpoints.uploadDevice(formData);
-      const deviceConfigId = uploadRes.data.device_config_id;
+      const deviceConfigId = uploadRes.data.id || uploadRes.data.device_config_id;
 
       // 2. Trigger Compliance Audit
       const auditRes = await endpoints.createAudit({
@@ -209,10 +209,18 @@ export function AuditUpload({ onAuditCreated }) {
     } catch (err) {
       clearInterval(stepInterval);
       console.error('Audit execution error:', err);
-      setError(
-        err.response?.data?.detail ||
-          'Failed to execute compliance audit. Check backend connectivity.'
-      );
+      const detail = err.response?.data?.detail;
+      let errorMsg = 'Failed to execute compliance audit. Check backend connectivity.';
+      if (typeof detail === 'string') {
+        errorMsg = detail;
+      } else if (Array.isArray(detail)) {
+        errorMsg = detail.map((d) => (typeof d === 'string' ? d : d.msg || JSON.stringify(d))).join('; ');
+      } else if (detail && typeof detail === 'object') {
+        errorMsg = detail.message || JSON.stringify(detail);
+      } else if (err.message) {
+        errorMsg = err.message;
+      }
+      setError(errorMsg);
     } finally {
       setLoading(false);
     }

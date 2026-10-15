@@ -98,11 +98,18 @@ class LLMService:
 
         context = self._build_context(retrieved)
 
+        # 1. Cloud-Native Edge AI path (Cloudflare Workers AI)
+        if settings.USE_CLOUDFLARE_AI and settings.CLOUDFLARE_API_TOKEN:
+            cf_res = await self._cf_workers_ai_answer(query, context, retrieved)
+            if cf_res:
+                return cf_res
+
+        # 2. Local llama.cpp Mistral-7B path
         llm = _get_llm()
         if llm is not None:
             return await self._llm_answer(llm, query, context, retrieved)
 
-        # Sovereign rule-based fallback
+        # 3. Sovereign rule-based fallback
         return self._rule_based_answer(query, retrieved), 0.92
 
     async def generate_audit_findings(
@@ -116,12 +123,86 @@ class LLMService:
         if not device_rules:
             return []
 
+        # 1. Cloud-Native Edge AI path (Cloudflare Workers AI)
+        if settings.USE_CLOUDFLARE_AI and settings.CLOUDFLARE_API_TOKEN:
+            cf_findings = await self._cf_workers_ai_audit(device_rules, retrieved_controls, vendor)
+            if cf_findings:
+                return cf_findings
+
+        # 2. Local llama.cpp Mistral-7B path
         llm = _get_llm()
         if llm is not None:
             return await self._llm_audit(llm, device_rules, retrieved_controls, vendor)
 
-        # Sovereign deterministic fallback
+        # 3. Sovereign deterministic fallback
         return self._deterministic_audit(device_rules, retrieved_controls, vendor, frameworks)
+
+    # ── Private: Cloudflare Workers AI Edge Inference ─────────────────────────
+
+    async def _cf_workers_ai_answer(self, query: str, context: str, retrieved) -> tuple[str, float] | None:
+        """Query Cloudflare Workers AI Mistral-7B at global edge GPUs."""
+        import httpx
+        url = f"https://api.cloudflare.com/client/v4/accounts/{settings.CLOUDFLARE_ACCOUNT_ID}/ai/run/{settings.CLOUDFLARE_AI_MODEL}"
+        prompt = QUERY_PROMPT.format(context=context[:3000], query=query)
+        headers = {
+            "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "messages": [
+                {"role": "system", "content": "You are AEGIS-NTRO, a sovereign AI compliance auditor. Strict citation compliance."},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": settings.LLM_MAX_TOKENS,
+            "temperature": settings.LLM_TEMPERATURE,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                res = await client.post(url, headers=headers, json=payload)
+                if res.status_code == 200:
+                    data = res.json()
+                    ans = data.get("result", {}).get("response", "").strip()
+                    if ans:
+                        conf = min(1.0, len(retrieved) / 5 * 0.95)
+                        logger.info("Cloudflare Workers AI generated reasoning answer", extra={"model": settings.CLOUDFLARE_AI_MODEL})
+                        return ans, round(conf, 2)
+                logger.warning("Cloudflare Workers AI returned non-200", extra={"status": res.status_code, "body": res.text[:200]})
+        except Exception as e:
+            logger.warning("Cloudflare Workers AI error, falling back", extra={"error": str(e)})
+        return None
+
+    async def _cf_workers_ai_audit(self, device_rules, controls, vendor) -> list[dict[str, Any]] | None:
+        """Run device compliance audit using Cloudflare Workers AI."""
+        import httpx
+        url = f"https://api.cloudflare.com/client/v4/accounts/{settings.CLOUDFLARE_ACCOUNT_ID}/ai/run/{settings.CLOUDFLARE_AI_MODEL}"
+        controls_ctx = self._build_context(controls)
+        rules_text = "\n".join(f"- {r['rule_text']} [{r.get('rule_type','')}]" for r in device_rules[:20])
+        prompt = AUDIT_PROMPT.format(controls_context=controls_ctx[:2500], device_rules=rules_text)
+        headers = {
+            "Authorization": f"Bearer {settings.CLOUDFLARE_API_TOKEN}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "messages": [
+                {"role": "system", "content": "You are AEGIS-NTRO compliance auditor. Return ONLY a valid JSON array of finding objects."},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": settings.LLM_MAX_TOKENS,
+            "temperature": 0.0,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=45.0) as client:
+                res = await client.post(url, headers=headers, json=payload)
+                if res.status_code == 200:
+                    data = res.json()
+                    raw = data.get("result", {}).get("response", "").strip()
+                    match = re.search(r"\[.*\]", raw, re.DOTALL)
+                    if match:
+                        logger.info("Cloudflare Workers AI generated audit findings", extra={"count": len(device_rules)})
+                        return json.loads(match.group())
+        except Exception as e:
+            logger.warning("Cloudflare Workers AI audit error, falling back", extra={"error": str(e)})
+        return None
 
     # ── Private: LLM paths ────────────────────────────────────────────────────
 

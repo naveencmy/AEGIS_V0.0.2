@@ -1,0 +1,133 @@
+version: '3.8'
+
+services:
+  # ═════════════════════════════════════════════════════════════════════════════
+  # PHASE 1: HIGH-AVAILABILITY POSTGRESQL 16 + PGVECTOR
+  # ═════════════════════════════════════════════════════════════════════════════
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: aegis_postgres_prod
+    restart: always
+    environment:
+      POSTGRES_USER:     ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_secure_pass_2026}
+      POSTGRES_DB:       ${POSTGRES_DB:-aegis_ntro}
+      PGDATA:            /var/lib/postgresql/data/pgdata
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./docker/init-scripts:/docker-entrypoint-initdb.d:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    ports:
+      - "127.0.0.1:5434:5432"  # Local admin access only; app uses PgBouncer
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis} -d ${POSTGRES_DB:-aegis_ntro}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 12G
+
+  # ── PgBouncer Connection Pooler ──────────────────────────────────────────────
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.22.0
+    container_name: aegis_pgbouncer
+    restart: always
+    environment:
+      DB_USER:     ${POSTGRES_USER:-aegis}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-aegis_secure_pass_2026}
+      DB_HOST:     postgres
+      DB_PORT:     5432
+      DB_NAME:     ${POSTGRES_DB:-aegis_ntro}
+      POOL_MODE:   transaction
+      MAX_CLIENT_CONN: 2000
+      DEFAULT_POOL_SIZE: 50
+    volumes:
+      - ./docker/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./docker/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    ports:
+      - "127.0.0.1:6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ═════════════════════════════════════════════════════════════════════════════
+  # PHASE 2: FASTAPI GATEWAY & SOVEREIGN WORKERS
+  # ═════════════════════════════════════════════════════════════════════════════
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: aegis_backend_gateway
+    restart: always
+    environment:
+      # Connect through PgBouncer transaction pooler
+      DATABASE_URL:      "postgresql+asyncpg://${POSTGRES_USER:-aegis}:${POSTGRES_PASSWORD:-aegis_secure_pass_2026}@pgbouncer:6432/${POSTGRES_DB:-aegis_ntro}"
+      POSTGRES_HOST:     pgbouncer
+      POSTGRES_PORT:     6432
+      POSTGRES_USER:     ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_secure_pass_2026}
+      POSTGRES_DB:       ${POSTGRES_DB:-aegis_ntro}
+      LLM_MODEL_PATH:    /models/mistral-7b-instruct-v0.3.Q4_K_M.gguf
+      JWT_SECRET:        ${JWT_SECRET:-aegis_super_secret_jwt_key_ntro_sih2026_change_in_prod}
+      APP_ENV:           production
+      MOCK_LLM:          ${MOCK_LLM:-true}
+      MOCK_EMBEDDINGS:   ${MOCK_EMBEDDINGS:-false}
+    volumes:
+      - ./models:/models:ro
+      - ./data:/app/data:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      pgbouncer:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+
+  # ── Dedicated Background Worker (Row-level Locking Queue Processor) ──────────
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: aegis_worker_queue
+    restart: always
+    command: ["python", "-m", "backend.services.queue_worker"]
+    environment:
+      DATABASE_URL:      "postgresql+asyncpg://${POSTGRES_USER:-aegis}:${POSTGRES_PASSWORD:-aegis_secure_pass_2026}@pgbouncer:6432/${POSTGRES_DB:-aegis_ntro}"
+      APP_ENV:           production
+      MOCK_LLM:          ${MOCK_LLM:-true}
+      MOCK_EMBEDDINGS:   ${MOCK_EMBEDDINGS:-false}
+    volumes:
+      - ./models:/models:ro
+      - ./data:/app/data:ro
+    depends_on:
+      pgbouncer:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+
+  # ═════════════════════════════════════════════════════════════════════════════
+  # PHASE 3: CLOUDFLARE TUNNEL (ZERO-TRUST OUTBOUND INGRESS)
+  # ═════════════════════════════════════════════════════════════════════════════
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: aegis_cloudflare_tunnel
+    restart: always
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    volumes:
+      - ./docker/cloudflared:/etc/cloudflared:ro
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+    driver: local

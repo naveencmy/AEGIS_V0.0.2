@@ -1,0 +1,20 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# AEGIS-NTRO Cloudflare Tunnel (cloudflared) Zero-Trust Ingress Configuration
+# Sovereign Outbound-Only Reverse Proxy
+# ══════════════════════════════════════════════════════════════════════════════
+
+tunnel: ${CLOUDFLARE_TUNNEL_ID:-aegis-ntro-tunnel}
+credentials-file: /etc/cloudflared/cert.json
+
+ingress:
+  # Route API Gateway traffic directly to the internal FastAPI service
+  - hostname: ${API_DOMAIN:-api.aegis-ntro.gov.in}
+    service: http://backend:8000
+    originRequest:
+      connectTimeout: 30s
+      noTLSVerify: false
+      keepAliveTimeout: 1m
+      tcpKeepAlive: 30s
+
+  # Catch-all rule (returns HTTP 404 for unmapped subdomains)
+  - service: http_status:404

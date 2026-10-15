@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     LLM_TOP_P: float = 0.9
     MOCK_LLM: bool = True  # Default True until model is downloaded
 
+    # ── Cloudflare Workers AI (Edge GPU Inference) ────────────────────────
+    USE_CLOUDFLARE_AI: bool = False
+    CLOUDFLARE_ACCOUNT_ID: str = "a46f00002dcc4d3f981af35b4e4d6f87"
+    CLOUDFLARE_API_TOKEN: str = ""
+    CLOUDFLARE_AI_MODEL: str = "@cf/mistral/mistral-7b-instruct-v0.2"
+
     # ── Embeddings ────────────────────────────────────────────────────────
     EMBEDDING_MODEL: str = "BAAI/bge-m3"
     RERANKER_MODEL: str = "BAAI/bge-reranker-base"

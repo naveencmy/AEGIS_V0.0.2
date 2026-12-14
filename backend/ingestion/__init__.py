@@ -1,1 +1,0 @@
-# IP-SAKTI Ingestion module

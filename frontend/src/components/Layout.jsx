@@ -53,11 +53,21 @@ export function Layout({ activeTab, onTabChange, children }) {
   }, []);
 
   const activeItem = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
+  const hideCyberEffect =
+    activeTab === 'query' ||
+    activeTab === 'reports' ||
+    activeTab === 'report_view' ||
+    activeTab === 'drift';
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC]/80 text-slate-900 font-sans selection:bg-cyan-100 selection:text-cyan-900 relative">
+    <div
+      className={cn(
+        'min-h-screen flex text-slate-900 font-sans selection:bg-cyan-100 selection:text-cyan-900 relative',
+        hideCyberEffect ? 'bg-[#F8FAFC]' : 'bg-[#F8FAFC]/80'
+      )}
+    >
       {/* ── Cyber Defense Animated Mesh Background ── */}
-      <CyberBackground />
+      {!hideCyberEffect && <CyberBackground />}
 
       {/* ── Left Sidebar (248px) ── */}
       <aside

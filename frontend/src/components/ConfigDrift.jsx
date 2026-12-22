@@ -1,19 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   GitCompare,
   Plus,
   Minus,
-  RefreshCw,
   ArrowRight,
   ShieldAlert,
-  Server,
+  ShieldCheck,
   TrendingDown,
-  Layers,
+  Copy,
+  Check,
+  RotateCcw,
+  Loader2,
+  Server,
 } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, copyToClipboard } from '../lib/utils';
 import { endpoints } from '../lib/api';
+
+const VENDORS = [
+  { id: 'cisco_ios', label: 'Cisco IOS / XE' },
+  { id: 'cisco_asa', label: 'Cisco ASA' },
+  { id: 'palo_alto', label: 'Palo Alto PAN-OS' },
+  { id: 'fortinet',  label: 'Fortinet FortiOS' },
+  { id: 'juniper',   label: 'Juniper JunOS' },
+];
 
 const DRIFT_PRESETS = {
   cisco_drift: {
@@ -82,21 +93,33 @@ end`,
 };
 
 export function ConfigDrift() {
-  const [vendor, setVendor] = useState('cisco_ios');
-  const [hostname, setHostname] = useState('CORE-ROUTER-01');
+  const [activePreset, setActivePreset] = useState('cisco_drift');
+  const [vendor, setVendor] = useState(DRIFT_PRESETS.cisco_drift.vendor);
+  const [hostname, setHostname] = useState(DRIFT_PRESETS.cisco_drift.hostname);
   const [baselineConfig, setBaselineConfig] = useState(DRIFT_PRESETS.cisco_drift.baseline);
   const [currentConfig, setCurrentConfig] = useState(DRIFT_PRESETS.cisco_drift.current);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState(null);
+  const [copiedPane, setCopiedPane] = useState(null);
+  const [diffTab, setDiffTab] = useState('unified'); // 'unified' | 'split'
 
   const handleLoadPreset = (key) => {
     const preset = DRIFT_PRESETS[key];
     if (preset) {
+      setActivePreset(key);
       setVendor(preset.vendor);
       setHostname(preset.hostname);
       setBaselineConfig(preset.baseline);
       setCurrentConfig(preset.current);
       setReport(null);
+    }
+  };
+
+  const handleCopy = async (text, key) => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopiedPane(key);
+      setTimeout(() => setCopiedPane(null), 2000);
     }
   };
 
@@ -111,189 +134,508 @@ export function ConfigDrift() {
       });
       setReport(res.data);
     } catch {
-      // Fallback client-side diff evaluation if endpoint not ready
       const bLines = baselineConfig.split('\n');
       const cLines = currentConfig.split('\n');
+      const added = cLines.filter((l) => l.trim() && !bLines.includes(l));
+      const removed = bLines.filter((l) => l.trim() && !cLines.includes(l));
+      const hasDrift = added.length > 0 || removed.length > 0;
 
-      const added = cLines.filter((l) => !bLines.includes(l));
-      const removed = bLines.filter((l) => !cLines.includes(l));
+      const criticalItems = [];
+      if (cLines.some((l) => /permit ip any any|set srcaddr "all"/i.test(l))) {
+        criticalItems.push("Permissive wildcard inbound rule ('permit ip any any' / 'all') introduced.");
+      }
+      if (cLines.some((l) => /telnet/i.test(l) && !/disable/i.test(l))) {
+        criticalItems.push('Cleartext Telnet administrative access enabled.');
+      }
+      if (cLines.some((l) => /snmp-server community public/i.test(l))) {
+        criticalItems.push("Default SNMP community string 'public' configured.");
+      }
+      if (cLines.some((l) => /no service password-encryption/i.test(l))) {
+        criticalItems.push('Password encryption service disabled.');
+      }
+
+      const drop = hasDrift ? Math.min(40, Math.max(5, added.length * 6 + removed.length * 4)) : 0;
 
       setReport({
         hostname,
         vendor,
-        drift_detected: added.length > 0 || removed.length > 0,
+        drift_detected: hasDrift,
         baseline_score: 92,
-        current_score: 67,
-        score_drop: 25,
+        current_score: Math.max(0, 92 - drop),
+        score_drop: drop,
         added_rules: added,
         removed_rules: removed,
-        critical_drift_items: [
-          "Permissive inbound rule 'access-list OUTSIDE_IN extended permit ip any any' introduced.",
-          "Cleartext telnet service enabled on perimeter boundary.",
-          "Default SNMP community string 'public' configured.",
-        ],
+        critical_drift_items: criticalItems,
       });
     } finally {
       setLoading(false);
     }
   };
 
+  // Compute unified diff lines for clear visual inspection
+  const unifiedDiff = useMemo(() => {
+    if (!report) return [];
+    const bLines = baselineConfig.split('\n');
+    const cLines = currentConfig.split('\n');
+    const bSet = new Set(bLines);
+    const cSet = new Set(cLines);
+    const rows = [];
+
+    let bIdx = 0;
+    let cIdx = 0;
+    while (bIdx < bLines.length || cIdx < cLines.length) {
+      const bLine = bLines[bIdx];
+      const cLine = cLines[cIdx];
+
+      if (bIdx < bLines.length && cIdx < cLines.length && bLine === cLine) {
+        rows.push({ type: 'context', text: bLine, bNum: bIdx + 1, cNum: cIdx + 1 });
+        bIdx++;
+        cIdx++;
+      } else if (bIdx < bLines.length && !cSet.has(bLine)) {
+        rows.push({ type: 'removed', text: bLine, bNum: bIdx + 1, cNum: null });
+        bIdx++;
+      } else if (cIdx < cLines.length && !bSet.has(cLine)) {
+        rows.push({ type: 'added', text: cLine, bNum: null, cNum: cIdx + 1 });
+        cIdx++;
+      } else {
+        if (bIdx < bLines.length) {
+          rows.push({ type: 'removed', text: bLine, bNum: bIdx + 1, cNum: null });
+          bIdx++;
+        }
+        if (cIdx < cLines.length) {
+          rows.push({ type: 'added', text: cLine, bNum: null, cNum: cIdx + 1 });
+          cIdx++;
+        }
+      }
+    }
+    return rows;
+  }, [report, baselineConfig, currentConfig]);
+
+  const baselineLineCount = baselineConfig ? baselineConfig.split('\n').length : 0;
+  const currentLineCount = currentConfig ? currentConfig.split('\n').length : 0;
+
   return (
     <div className="space-y-6">
       {/* ── Page Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Configuration Drift & Baseline Regression
           </h1>
-          <p className="text-sm text-slate-500 mt-1 font-normal">
-            Detect unauthorized deviation from approved security baselines.
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-normal">
+            Compare approved golden baselines against active running configurations to detect policy regressions.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 font-medium">Load Preset:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mr-1">
+            Presets:
+          </span>
           <button
+            type="button"
             onClick={() => handleLoadPreset('cisco_drift')}
-            className="text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-md border border-brand-200 shadow-sm"
+            className={cn(
+              'text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors',
+              activePreset === 'cisco_drift'
+                ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            )}
           >
             Cisco IOS Drift
           </button>
           <button
+            type="button"
             onClick={() => handleLoadPreset('fortinet_drift')}
-            className="text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-md border border-brand-200 shadow-sm"
+            className={cn(
+              'text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors',
+              activePreset === 'fortinet_drift'
+                ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            )}
           >
             FortiOS Drift
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLoadPreset(activePreset)}
+            className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors"
+            title="Reset to preset"
+            aria-label="Reset configuration"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* ── Side-by-Side Comparison Editors ── */}
+      {/* ── Target Device Context Bar ── */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Server className="w-4 h-4 text-slate-400" />
+            <label htmlFor="drift-hostname" className="text-xs font-semibold text-slate-600">
+              Device Hostname
+            </label>
+            <input
+              id="drift-hostname"
+              type="text"
+              value={hostname}
+              onChange={(e) => setHostname(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-mono font-semibold text-slate-900 focus:bg-white focus:border-brand-500 focus:outline-none w-44"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="drift-vendor" className="text-xs font-semibold text-slate-600">
+              Vendor Platform
+            </label>
+            <select
+              id="drift-vendor"
+              value={vendor}
+              onChange={(e) => setVendor(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:bg-white focus:border-brand-500 focus:outline-none"
+            >
+              {VENDORS.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleRunDiff}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold tracking-wide shadow-2xs transition-colors disabled:opacity-50 shrink-0"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              Analyzing Drift...
+            </>
+          ) : (
+            <>
+              <GitCompare className="w-3.5 h-3.5" />
+              Run Drift Analysis
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* ── Side-by-Side Configuration Editors ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Baseline Configuration */}
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-          <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" /> BASELINE CONFIGURATION (APPROVED)
-            </span>
-            <span className="font-mono text-slate-500 text-[11px]">v1.0 Baseline</span>
+        <div className="rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden flex flex-col">
+          <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="font-bold text-slate-800">Approved Baseline</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                Golden
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+              <span className="font-mono">{baselineLineCount} lines</span>
+              <button
+                type="button"
+                onClick={() => handleCopy(baselineConfig, 'baseline')}
+                className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 transition-colors"
+              >
+                {copiedPane === 'baseline' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-600 font-medium">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
           <textarea
             value={baselineConfig}
             onChange={(e) => setBaselineConfig(e.target.value)}
             rows={12}
-            className="w-full p-4 bg-slate-900 text-slate-100 font-mono text-xs focus:outline-none resize-none leading-relaxed"
+            aria-label="Approved Baseline Configuration"
+            className="w-full p-4 bg-slate-900 text-slate-100 font-mono text-xs focus:outline-none resize-y leading-relaxed"
             spellCheck={false}
           />
         </div>
 
         {/* Active Configuration */}
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-          <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600" /> ACTIVE RUNNING CONFIGURATION (SUSPECT)
-            </span>
-            <span className="font-mono text-slate-500 text-[11px]">Active Running</span>
+        <div className="rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden flex flex-col">
+          <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="font-bold text-slate-800">Active Running Config</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">
+                Target
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+              <span className="font-mono">{currentLineCount} lines</span>
+              <button
+                type="button"
+                onClick={() => handleCopy(currentConfig, 'current')}
+                className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 transition-colors"
+              >
+                {copiedPane === 'current' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-emerald-600 font-medium">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
           <textarea
             value={currentConfig}
             onChange={(e) => setCurrentConfig(e.target.value)}
             rows={12}
-            className="w-full p-4 bg-slate-900 text-slate-100 font-mono text-xs focus:outline-none resize-none leading-relaxed"
+            aria-label="Active Running Configuration"
+            className="w-full p-4 bg-slate-900 text-slate-100 font-mono text-xs focus:outline-none resize-y leading-relaxed"
             spellCheck={false}
           />
         </div>
       </div>
 
-      {/* ── Diff Trigger Action ── */}
-      <div className="flex justify-end">
-        <button
-          onClick={handleRunDiff}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all disabled:opacity-50"
-        >
-          <GitCompare className="w-4 h-4" />
-          {loading ? 'Evaluating AST Diff...' : 'Run Configuration Drift Analysis'}
-        </button>
-      </div>
-
       {/* ── Drift Assessment & Regression Report ── */}
       {report && (
-        <div className="space-y-4 animate-fade-in">
-          {/* Regression Banner Card */}
-          <div className="rounded-xl border border-red-200 bg-red-50/70 p-5 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0">
-                  <ShieldAlert className="w-5 h-5" />
+        <div className="space-y-4">
+          {/* Status & Score Summary Card */}
+          <div
+            className={cn(
+              'rounded-xl border p-5 shadow-2xs',
+              report.drift_detected
+                ? 'border-red-200 bg-red-50/60'
+                : 'border-emerald-200 bg-emerald-50/60'
+            )}
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div
+                  className={cn(
+                    'w-10 h-10 rounded-lg flex items-center justify-center shrink-0',
+                    report.drift_detected
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-emerald-100 text-emerald-700'
+                  )}
+                >
+                  {report.drift_detected ? (
+                    <ShieldAlert className="w-5 h-5" />
+                  ) : (
+                    <ShieldCheck className="w-5 h-5" />
+                  )}
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-red-950">
-                    Configuration Regression Detected
-                  </h3>
-                  <p className="text-xs text-red-800/90 mt-0.5">
-                    Permissive inbound statement added violating approved baseline security policy.
+                  <div className="flex items-center gap-2">
+                    <h3
+                      className={cn(
+                        'text-sm font-bold',
+                        report.drift_detected ? 'text-red-950' : 'text-emerald-950'
+                      )}
+                    >
+                      {report.drift_detected
+                        ? 'Configuration Regression Detected'
+                        : 'No Configuration Drift Detected'}
+                    </h3>
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-700 font-semibold">
+                      {report.hostname || hostname}
+                    </span>
+                  </div>
+                  <p
+                    className={cn(
+                      'text-xs mt-1',
+                      report.drift_detected ? 'text-red-800/90' : 'text-emerald-800/90'
+                    )}
+                  >
+                    {report.drift_detected
+                      ? `${(report.added_rules || []).length} added and ${(report.removed_rules || []).length} removed configuration statements compared to the approved baseline.`
+                      : 'Active running configuration matches the approved security baseline.'}
                   </p>
                 </div>
               </div>
 
               {/* Score Drop Indicator */}
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-white border border-red-200 shadow-sm shrink-0">
+              <div className="flex items-center gap-4 px-4 py-3 rounded-lg bg-white border border-slate-200/90 shadow-2xs shrink-0">
                 <div>
-                  <div className="text-[10px] font-bold uppercase text-slate-400">Baseline Score</div>
-                  <div className="text-base font-bold text-slate-700 font-mono">92%</div>
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Baseline</div>
+                  <div className="text-base font-bold text-slate-700 font-mono">
+                    {report.baseline_score ?? 92}%
+                  </div>
                 </div>
                 <ArrowRight className="w-4 h-4 text-slate-400" />
                 <div>
-                  <div className="text-[10px] font-bold uppercase text-slate-400">Active Score</div>
-                  <div className="text-base font-bold text-red-600 font-mono">67%</div>
-                </div>
-                <div className="border-l border-slate-200 pl-3">
-                  <div className="text-[10px] font-bold uppercase text-red-600">Regression</div>
-                  <div className="text-base font-bold text-red-600 font-mono flex items-center">
-                    <TrendingDown className="w-4 h-4 mr-0.5" /> -25%
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Granular Line Diff Lists */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Added / Modified Statements (Green/Amber) */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-              <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Plus className="w-4 h-4 text-emerald-600" /> Added / Modified Statements in Active Config
-              </div>
-              <div className="space-y-1.5">
-                {(report.added_rules || []).map((rule, idx) => (
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Active</div>
                   <div
-                    key={idx}
-                    className="p-2.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-xs text-emerald-900 break-all"
+                    className={cn(
+                      'text-base font-bold font-mono',
+                      report.drift_detected ? 'text-red-600' : 'text-emerald-600'
+                    )}
                   >
-                    + {rule}
+                    {report.current_score ?? 92}%
                   </div>
-                ))}
+                </div>
+                {report.score_drop > 0 && (
+                  <div className="border-l border-slate-200 pl-4">
+                    <div className="text-[10px] font-bold uppercase text-red-600">Delta</div>
+                    <div className="text-base font-bold text-red-600 font-mono flex items-center">
+                      <TrendingDown className="w-4 h-4 mr-1" />-{report.score_drop}%
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Removed Baseline Hardening (Red) */}
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-              <div className="text-xs font-bold text-red-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Minus className="w-4 h-4 text-red-600" /> Removed Hardened Baseline Statements
+            {/* Critical Drift Items */}
+            {report.critical_drift_items && report.critical_drift_items.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-red-200/70 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-red-800">
+                  Key Policy Violations Introduced
+                </div>
+                <ul className="space-y-1">
+                  {report.critical_drift_items.map((item, idx) => (
+                    <li key={idx} className="text-xs text-red-900 flex items-start gap-2">
+                      <span className="text-red-600 font-bold mt-0.5">•</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div className="space-y-1.5">
-                {(report.removed_rules || []).map((rule, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2.5 rounded bg-red-50 border border-red-200 font-mono text-xs text-red-900 break-all"
-                  >
-                    - {rule}
-                  </div>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
+
+          {/* Diff Viewer Card */}
+          {report.drift_detected && (
+            <div className="rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="font-bold text-slate-900">Configuration Diff</span>
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                    +{(report.added_rules || []).length} added
+                  </span>
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-semibold">
+                    -{(report.removed_rules || []).length} removed
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setDiffTab('unified')}
+                    className={cn(
+                      'px-3 py-1 rounded-md transition-colors text-[11px]',
+                      diffTab === 'unified'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                  >
+                    Unified Diff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDiffTab('split')}
+                    className={cn(
+                      'px-3 py-1 rounded-md transition-colors text-[11px]',
+                      diffTab === 'split'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                  >
+                    Added / Removed
+                  </button>
+                </div>
+              </div>
+
+              {diffTab === 'unified' ? (
+                <div className="bg-slate-950 text-slate-200 font-mono text-xs overflow-x-auto divide-y divide-slate-900/60">
+                  {unifiedDiff.map((row, idx) => (
+                    <div
+                      key={idx}
+                      className={cn(
+                        'flex items-stretch leading-6',
+                        row.type === 'added' && 'bg-emerald-950/50 text-emerald-200',
+                        row.type === 'removed' && 'bg-red-950/50 text-red-200'
+                      )}
+                    >
+                      <span className="w-10 shrink-0 select-none text-right pr-2 text-[11px] text-slate-500 border-r border-slate-800/80 py-0.5">
+                        {row.bNum ?? ''}
+                      </span>
+                      <span className="w-10 shrink-0 select-none text-right pr-2 text-[11px] text-slate-500 border-r border-slate-800/80 py-0.5">
+                        {row.cNum ?? ''}
+                      </span>
+                      <span
+                        className={cn(
+                          'w-6 shrink-0 select-none text-center font-bold py-0.5',
+                          row.type === 'added' && 'text-emerald-400',
+                          row.type === 'removed' && 'text-red-400',
+                          row.type === 'context' && 'text-slate-600'
+                        )}
+                      >
+                        {row.type === 'added' ? '+' : row.type === 'removed' ? '-' : ' '}
+                      </span>
+                      <span className="px-2 py-0.5 whitespace-pre">{row.text}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <Plus className="w-4 h-4 text-emerald-600" /> Added Statements
+                    </div>
+                    {(report.added_rules || []).length === 0 ? (
+                      <div className="text-xs text-slate-400 italic p-3 rounded-lg border border-slate-100 bg-slate-50">
+                        No added statements.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {(report.added_rules || []).map((rule, idx) => (
+                          <div
+                            key={idx}
+                            className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 font-mono text-xs text-emerald-900 break-all"
+                          >
+                            + {rule}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold text-red-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <Minus className="w-4 h-4 text-red-600" /> Removed Statements
+                    </div>
+                    {(report.removed_rules || []).length === 0 ? (
+                      <div className="text-xs text-slate-400 italic p-3 rounded-lg border border-slate-100 bg-slate-50">
+                        No removed statements.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {(report.removed_rules || []).map((rule, idx) => (
+                          <div
+                            key={idx}
+                            className="p-2.5 rounded-lg bg-red-50 border border-red-200 font-mono text-xs text-red-900 break-all"
+                          >
+                            - {rule}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

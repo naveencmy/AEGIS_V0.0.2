@@ -157,11 +157,11 @@ export function ComplianceReport({
         </div>
       </div>
 
-      {/* ── Executive Assessment Summary Card ── */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      {/* ── Executive Assessment Summary & Severity Breakdown ── */}
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          {/* Left: Large Score Callout */}
-          <div className="lg:col-span-4 flex items-center gap-5 p-4 rounded-xl bg-slate-50 border border-slate-100">
+          {/* Left: Score Callout */}
+          <div className="lg:col-span-4 flex items-center gap-5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
             <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
                 <circle cx="50" cy="50" r="40" className="stroke-slate-200" strokeWidth="8" fill="none" />
@@ -190,12 +190,12 @@ export function ComplianceReport({
             </div>
 
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Posture Assessment
               </div>
               <div
                 className={cn(
-                  'text-lg font-extrabold mt-0.5',
+                  'text-lg font-bold mt-0.5',
                   compliance_score_percent >= 80
                     ? 'text-emerald-700'
                     : compliance_score_percent >= 60
@@ -206,146 +206,125 @@ export function ComplianceReport({
                 {scoreLabel}
               </div>
               <div className="text-xs text-slate-500 mt-1">
-                {total_findings} total violations identified
+                {total_findings} {total_findings === 1 ? 'violation' : 'violations'} identified
               </div>
             </div>
           </div>
 
           {/* Right: Metadata Grid */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-            <div className="p-3 rounded-lg border border-slate-100 bg-[#F8FAFC]">
-              <span className="text-slate-400 block font-medium uppercase tracking-wider text-[11px]">
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3.5 rounded-lg border border-slate-200/80 bg-slate-50/70">
+              <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[10px]">
                 Target Appliance
               </span>
-              <span className="font-mono font-bold text-slate-900 mt-0.5 block truncate">
+              <span className="font-mono font-bold text-slate-900 mt-1 block truncate">
                 {device_config_id ? device_config_id.slice(0, 12) : 'Cisco ASA'}
               </span>
             </div>
 
-            <div className="p-3 rounded-lg border border-slate-100 bg-[#F8FAFC]">
-              <span className="text-slate-400 block font-medium uppercase tracking-wider text-[11px]">
+            <div className="p-3.5 rounded-lg border border-slate-200/80 bg-slate-50/70">
+              <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[10px]">
                 Evaluation Time
               </span>
-              <span className="font-semibold text-slate-800 mt-0.5 block truncate">
+              <span className="font-semibold text-slate-800 mt-1 block truncate">
                 {formatDate(started_at)}
               </span>
             </div>
 
-            <div className="p-3 rounded-lg border border-slate-100 bg-[#F8FAFC]">
-              <span className="text-slate-400 block font-medium uppercase tracking-wider text-[11px]">
+            <div className="p-3.5 rounded-lg border border-slate-200/80 bg-slate-50/70">
+              <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[10px]">
                 Active Frameworks
               </span>
-              <span className="font-bold text-slate-900 mt-0.5 block">
+              <span className="font-bold text-slate-900 mt-1 block">
                 {(framework_filter || []).length || 3} Standards
               </span>
             </div>
 
-            <div className="p-3 rounded-lg border border-slate-100 bg-[#F8FAFC]">
-              <span className="text-slate-400 block font-medium uppercase tracking-wider text-[11px]">
+            <div className="p-3.5 rounded-lg border border-slate-200/80 bg-slate-50/70">
+              <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[10px]">
                 Evidence Status
               </span>
-              <span className="font-semibold text-emerald-700 mt-0.5 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Ledger Grounded
+              <span className="font-semibold text-emerald-700 mt-1 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                {blockchain_anchored ? 'Anchored' : 'Ledger Ready'}
               </span>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* ── Severity Counters Strip ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-4 rounded-xl border border-red-200 bg-red-50/50 text-red-900">
-          <div className="text-xs font-bold uppercase tracking-wider text-red-700">Critical Severity</div>
-          <div className="text-2xl font-bold font-mono mt-1 text-red-700">{critical_count}</div>
-          <div className="text-[11px] text-red-600 mt-0.5">Perimeter Bypass Rules</div>
-        </div>
-
-        <div className="p-4 rounded-xl border border-orange-200 bg-orange-50/50 text-orange-900">
-          <div className="text-xs font-bold uppercase tracking-wider text-orange-700">High Severity</div>
-          <div className="text-2xl font-bold font-mono mt-1 text-orange-700">{high_count}</div>
-          <div className="text-[11px] text-orange-600 mt-0.5">Plaintext / Crypto Gaps</div>
-        </div>
-
-        <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/50 text-amber-900">
-          <div className="text-xs font-bold uppercase tracking-wider text-amber-700">Medium Severity</div>
-          <div className="text-2xl font-bold font-mono mt-1 text-amber-700">{medium_count}</div>
-          <div className="text-[11px] text-amber-600 mt-0.5">Logging & Auditing Policy</div>
-        </div>
-
-        <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 text-emerald-900">
-          <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">Low Severity</div>
-          <div className="text-2xl font-bold font-mono mt-1 text-emerald-700">{low_count}</div>
-          <div className="text-[11px] text-emerald-600 mt-0.5">Administrative Hygiene</div>
-        </div>
-      </div>
-
-      {/* ── Executive Cyber Posture & Highlighted Main Points ── */}
-      <div className="cyber-point-card shadow-sm border border-cyan-200 bg-gradient-to-r from-cyan-50/40 via-white to-blue-50/30 p-5 rounded-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-cyan-100">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse" />
-            <h3 className="text-sm font-bold tracking-tight text-slate-900 uppercase">
-              Executive Audit Takeaways & Core Directives
-            </h3>
-          </div>
-          <span className="cyber-badge text-[11px]">
-            Crisp Findings Summary
-          </span>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          {/* Main Risk Point - Highlighted */}
-          <div className="p-3 rounded-lg bg-white border border-cyan-200 shadow-xs flex items-start gap-3">
-            <span className="cyber-key-pill shrink-0 mt-0.5">
-              ★ MAIN RISK
-            </span>
-            <div className="text-xs leading-relaxed text-slate-800">
-              {critical_count > 0 ? (
-                <>
-                  <strong className="text-red-700 font-bold bg-red-50 px-1.5 py-0.5 rounded border border-red-200 mr-1.5">
-                    Critical Perimeter Exposure:
-                  </strong>
-                  Detected <strong className="text-red-600 font-mono font-bold">{critical_count} critical rule violation(s)</strong> that bypass boundary protection (e.g. wide-open <code className="font-mono text-slate-900 font-bold bg-slate-100 px-1 py-0.2 rounded">permit ip any any</code> or plaintext administrative access). Requires immediate remediation before production deployment.
-                </>
-              ) : (
-                <>
-                  <strong className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 mr-1.5">
-                    Boundary Armor Verified:
-                  </strong>
-                  No unrestricted perimeter bypass rules identified. The device conforms to primary boundary filtering standards.
-                </>
-              )}
+        {/* Severity Counters Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-100">
+          <div className="p-3.5 rounded-lg border border-red-200/80 bg-red-50/40">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-red-700">Critical</span>
+              <span className="w-2 h-2 rounded-full bg-red-600" />
             </div>
+            <div className="text-2xl font-bold font-mono mt-1 text-red-700">{critical_count}</div>
+            <div className="text-[11px] text-red-600/90 mt-0.5">Perimeter Bypass</div>
           </div>
 
-          {/* Main Action Directive - Highlighted */}
-          <div className="p-3 rounded-lg bg-white border border-cyan-200 shadow-xs flex items-start gap-3">
-            <span className="cyber-key-pill shrink-0 mt-0.5 bg-cyan-900 text-cyan-300 border-cyan-400">
-              ★ MAIN ACTION
-            </span>
-            <div className="text-xs leading-relaxed text-slate-800">
-              <strong className="text-cyan-900 font-bold bg-cyan-50 px-1.5 py-0.5 rounded border border-cyan-300 mr-1.5">
-                Priority Remediation Steps:
-              </strong>
-              Disable plaintext Telnet/HTTP services, enforce <strong className="text-slate-900">SSH v2 with crypto key generation</strong>, replace wildcard ACL statements with least-privilege destination IP ranges, and configure centralized NTP/Syslog logging for forensic auditability.
+          <div className="p-3.5 rounded-lg border border-orange-200/80 bg-orange-50/40">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-700">High</span>
+              <span className="w-2 h-2 rounded-full bg-orange-500" />
             </div>
+            <div className="text-2xl font-bold font-mono mt-1 text-orange-700">{high_count}</div>
+            <div className="text-[11px] text-orange-600/90 mt-0.5">Plaintext / Crypto Gaps</div>
           </div>
 
-          {/* Standards & Evidence Points */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 text-xs">
-            <div className="cyber-bullet-item text-slate-700 bg-white/70 p-2.5 rounded-lg border border-slate-200/80">
-              <strong className="text-slate-900 font-semibold">Regulatory Coverage:</strong> Audited against{' '}
-              <span className="font-semibold text-brand-700 font-mono">
-                {(framework_filter || []).join(', ') || 'NIST SP 800-53, CIS v8, ISO 27001'}
-              </span>{' '}
-              with an aggregated compliance baseline of{' '}
-              <strong className="font-mono text-cyan-700 font-bold">{compliance_score_percent}%</strong>.
+          <div className="p-3.5 rounded-lg border border-amber-200/80 bg-amber-50/40">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Medium</span>
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
             </div>
+            <div className="text-2xl font-bold font-mono mt-1 text-amber-700">{medium_count}</div>
+            <div className="text-[11px] text-amber-600/90 mt-0.5">Logging & Auditing</div>
+          </div>
 
-            <div className="cyber-bullet-item text-slate-700 bg-white/70 p-2.5 rounded-lg border border-slate-200/80">
-              <strong className="text-slate-900 font-semibold">Cryptographic Integrity:</strong> Evidence payload anchored with SHA-256 Merkle root. Grounded under zero-cloud-egress air-gap invariants.
+          <div className="p-3.5 rounded-lg border border-emerald-200/80 bg-emerald-50/40">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Low</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-600" />
             </div>
+            <div className="text-2xl font-bold font-mono mt-1 text-emerald-700">{low_count}</div>
+            <div className="text-[11px] text-emerald-600/90 mt-0.5">Administrative Hygiene</div>
+          </div>
+        </div>
+
+        {/* Concise Assessment Banner */}
+        <div
+          className={cn(
+            'rounded-lg border p-3.5 text-xs flex items-start gap-3',
+            critical_count > 0
+              ? 'bg-red-50/50 border-red-200 text-slate-800'
+              : 'bg-emerald-50/50 border-emerald-200 text-slate-800'
+          )}
+        >
+          {critical_count > 0 ? (
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+          ) : (
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          )}
+          <div className="leading-relaxed">
+            {critical_count > 0 ? (
+              <span>
+                <strong className="text-red-800">Immediate Action Recommended:</strong>{' '}
+                {critical_count} critical violation{critical_count > 1 ? 's' : ''} detected across{' '}
+                <span className="font-mono font-semibold">
+                  {(framework_filter || []).join(', ') || 'selected frameworks'}
+                </span>
+                . Review the violating configuration statements and apply the remediations below.
+              </span>
+            ) : (
+              <span>
+                <strong className="text-emerald-800">Boundary Controls Verified:</strong>{' '}
+                No critical perimeter bypass rules were detected across{' '}
+                <span className="font-mono font-semibold">
+                  {(framework_filter || []).join(', ') || 'selected frameworks'}
+                </span>
+                .
+              </span>
+            )}
           </div>
         </div>
       </div>

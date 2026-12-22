@@ -78,9 +78,7 @@ export default function App() {
       {/* ── Compliance Audit Upload ── */}
       {activeTab === 'audit' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-card">
-            <AuditUpload onAuditCreated={handleAuditCreated} />
-          </div>
+          <AuditUpload onAuditCreated={handleAuditCreated} />
         </div>
       )}
 

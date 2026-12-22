@@ -1,814 +1,421 @@
 import React, { useState } from 'react';
 import {
-  ShieldCheck,
-  Shield,
-  Server,
-  FileCheck,
-  Search,
-  GitCompare,
-  Lock,
   ArrowRight,
   CheckCircle2,
-  AlertTriangle,
-  Cpu,
-  Database,
-  ExternalLink,
-  Layers,
-  ChevronRight,
-  Terminal,
-  Activity,
-  Blocks,
-  FileText,
+  FileSearch,
+  GitCompare,
+  Lock,
+  MessageSquare,
+  Moon,
+  Server,
+  Sun,
+  Upload,
 } from 'lucide-react';
-import { CyberBackground } from './CyberBackground';
+import './LandingPage.css';
+import { AsciiSentinel } from './ui/ascii-sentinel';
+import Footer from '../sections/footer/App.jsx';
+import '../sections/footer/style.css';
+
+const EXAMPLES = [
+  {
+    vendor: 'Cisco ASA',
+    issue: 'access-list OUTSIDE_IN extended permit ip any any',
+    fix: 'access-list OUTSIDE_IN extended deny ip any any log',
+    source: 'NIST SP 800-53 · AC-4 · p.47',
+    block: '#1284',
+  },
+  {
+    vendor: 'Palo Alto',
+    issue: 'set rulebase security rules allow-all action allow',
+    fix: 'set rulebase security rules allow-all log-end yes action deny',
+    source: 'CIS Controls v8.0 · 4.1',
+    block: '#1285',
+  },
+  {
+    vendor: 'Juniper',
+    issue: 'set system services telnet',
+    fix: 'delete system services telnet && set system services ssh protocol-version v2',
+    source: 'ISO/IEC 27001 · A.8.20',
+    block: '#1286',
+  },
+  {
+    vendor: 'Fortinet',
+    issue: 'set ssl-max-proto-ver tls1-0',
+    fix: 'set ssl-min-proto-ver tls1-3 && set strong-crypto enable',
+    source: 'PCI-DSS v4.0 · Req 4.2.1',
+    block: '#1287',
+  },
+];
+
+const STEPS = [
+  {
+    num: '01',
+    icon: Upload,
+    title: 'Upload a config',
+    desc: 'Drop running configs from Cisco, Palo Alto, Juniper, or Fortinet devices.',
+  },
+  {
+    num: '02',
+    icon: FileSearch,
+    title: 'Review cited findings',
+    desc: 'See exact rule violations, suggested CLI fixes, and official page references.',
+  },
+  {
+    num: '03',
+    icon: Lock,
+    title: 'Keep tamper-proof proof',
+    desc: 'Every report is sealed with a SHA-256 hash so past audits stay verifiable.',
+  },
+];
+
+const FEATURES = [
+  {
+    icon: Server,
+    title: 'Multi-Vendor Checks',
+    desc: 'Audit Cisco IOS/ASA, PAN-OS, JunOS, and FortiOS side by side in one workspace.',
+    cta: 'Open Audit Workbench',
+    tab: 'audit',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Cited AI Assistant',
+    desc: 'Ask questions offline. Answers cite real standards — or stay silent when unsure.',
+    cta: 'Ask RAG Assistant',
+    tab: 'query',
+  },
+  {
+    icon: GitCompare,
+    title: 'Drift Detection',
+    desc: 'Compare snapshots against baselines to catch risky firewall changes quickly.',
+    cta: 'Inspect Config Drift',
+    tab: 'drift',
+  },
+  {
+    icon: Lock,
+    title: 'Evidence Ledger',
+    desc: 'Verify any historical audit anytime with a cryptographically chained receipt.',
+    cta: 'Verify Ledger',
+    tab: 'blockchain',
+  },
+];
+
+const STANDARDS = [
+  { name: 'NIST SP 800-53', detail: '1,000+ federal controls' },
+  { name: 'CIS Controls v8.0', detail: '153 security safeguards' },
+  { name: 'ISO/IEC 27001', detail: '93 Annex A controls' },
+  { name: 'PCI-DSS v4.0', detail: '12 core requirements' },
+];
 
 export default function LandingPage({ onEnterApp }) {
-  const [activeSection, setActiveSection] = useState('hero');
+  const [light, setLight] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const example = EXAMPLES[selected];
 
-  const scrollTo = (id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+  const scrollTo = id => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]/80 text-slate-900 selection:bg-cyan-100 selection:text-cyan-900 font-sans relative">
-      {/* ── Background Cyber Security Animation ── */}
-      <CyberBackground />
+    <div className={`aegis-simple ${light ? 'is-light' : ''}`}>
+      {/* ── Full-page roaming AEGIS ASCII Sentinel background ── */}
+      <div className="aegis-bg-layer" aria-hidden="true">
+        <AsciiSentinel
+          fullPage
+          background={light ? '#f6f6f4' : '#101010'}
+          gridColor={light ? 'rgba(15, 23, 42, 0.055)' : 'rgba(255, 255, 255, 0.032)'}
+          shieldColor={light ? '#334e73' : '#7ea6cc'}
+          packetColor={light ? '#64748b' : '#7b8794'}
+          wakeColor={light ? '#94a3b8' : '#8a96a6'}
+          pulseColor={light ? '#1e3a8a' : '#dbeafe'}
+          highlight={light ? '#0f172a' : '#f2f7fc'}
+          intensity={light ? 0.62 : 0.72}
+          shieldScale={1.08}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: light
+              ? 'radial-gradient(ellipse 70% 65% at 50% 50%, rgba(246,246,244,0.45) 0%, rgba(246,246,244,0.18) 100%)'
+              : 'radial-gradient(ellipse 70% 65% at 50% 50%, rgba(16,16,16,0.42) 0%, rgba(16,16,16,0.18) 100%)',
+          }}
+        />
+      </div>
 
-      {/* ── Top Navigation Bar ── */}
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/90 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3 cursor-pointer group" onClick={() => scrollTo('hero')}>
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-600 to-cyan-600 flex items-center justify-center text-white font-bold shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform">
-              <ShieldCheck className="w-5 h-5 text-cyan-100" />
-            </div>
-            <div>
-              <div className="text-base font-bold tracking-tight text-slate-950 flex items-center gap-2">
-                AEGIS-NTRO
-                <span className="text-[10px] uppercase font-mono font-bold bg-cyan-50 text-cyan-800 border border-cyan-300 px-1.5 py-0.5 rounded shadow-2xs">
-                  CYBER v2.0
+      <div className="aegis-page-content">
+        {/* ── Top Bar ── */}
+        <header className="aegis-nav">
+          <div className="aegis-nav-inner">
+            <button type="button" className="aegis-brand" onClick={() => scrollTo('hero')}>
+              <img src="/aegis-mark.png" alt="AEGIS" className="aegis-logo-img" />
+              <span className="aegis-brand-text">
+                <span className="aegis-brand-name">AEGIS</span>
+                <span className="aegis-brand-sub">
+                  <span>AUTONOMOUS ENTERPRISE GUARD</span>
+                  <span>for INTELLIGENCE &amp; SOVEREIGNTY</span>
                 </span>
-              </div>
-              <div className="text-[10px] font-medium text-slate-500 tracking-wider uppercase">
-                Sovereign Security Intelligence
-              </div>
+              </span>
+            </button>
+
+            <nav className="aegis-nav-links" aria-label="Primary">
+              <button type="button" className="aegis-nav-link" onClick={() => scrollTo('how-it-works')}>
+                How it works
+              </button>
+              <button type="button" className="aegis-nav-link" onClick={() => scrollTo('features')}>
+                Features
+              </button>
+              <button type="button" className="aegis-nav-link" onClick={() => scrollTo('standards')}>
+                Standards
+              </button>
+              <button type="button" className="aegis-nav-link" onClick={() => onEnterApp?.('documentation')}>
+                Docs
+              </button>
+            </nav>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                type="button"
+                className="aegis-theme-btn"
+                aria-label={light ? 'Switch to dark mode' : 'Switch to light mode'}
+                onClick={() => setLight(v => !v)}
+              >
+                {light ? <Moon size={15} /> : <Sun size={15} />}
+              </button>
+              <button type="button" className="aegis-btn-primary is-sm" onClick={() => onEnterApp?.('dashboard')}>
+                Open Command Centre <ArrowRight size={16} />
+              </button>
             </div>
           </div>
+        </header>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
-            <button onClick={() => scrollTo('workflow')} className="hover:text-cyan-700 transition-colors">
-              Platform
-            </button>
-            <button onClick={() => scrollTo('capabilities')} className="hover:text-cyan-700 transition-colors">
-              Capabilities
-            </button>
-            <button onClick={() => scrollTo('sovereign-ai')} className="hover:text-cyan-700 transition-colors">
-              Sovereign AI
-            </button>
-            <button onClick={() => scrollTo('evidence')} className="hover:text-cyan-700 transition-colors">
-              Evidence
-            </button>
-            <button onClick={() => scrollTo('frameworks')} className="hover:text-cyan-700 transition-colors">
-              Frameworks
-            </button>
-            <button onClick={() => scrollTo('architecture')} className="hover:text-cyan-700 transition-colors">
-              Architecture
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => onEnterApp('documentation')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-cyan-700 px-3 py-2 rounded-md hover:bg-slate-100 transition-colors border border-transparent hover:border-slate-200"
-              title="Open In-Depth System Technical Documentation"
+        {/* ── Hero ── */}
+        <section id="hero" className="aegis-hero">
+          <div className="aegis-container" style={{ maxWidth: 760, position: 'relative', zIndex: 1 }}>
+            <img
+              src="/aegis-logo.png"
+              alt="AEGIS — Sovereign Compliance. Zero Compromise."
+              className="aegis-logo-img"
+              style={{ width: 92, height: 92, objectFit: 'contain', margin: '0 auto 24px', display: 'block' }}
+            />
+            <h1
+              className="aegis-serif"
+              style={{
+                fontSize: 'clamp(36px, 5.5vw, 58px)',
+                lineHeight: 1.08,
+                color: 'var(--ink-strong)',
+                margin: '0 auto 20px',
+              }}
             >
-              <FileText className="w-3.5 h-3.5 text-cyan-600" />
-              <span>Documentation</span>
-            </button>
-            <a
-              href="http://127.0.0.1:8000/docs"
-              target="_blank"
-              rel="noreferrer"
-              className="hidden lg:inline-flex items-center gap-1 text-[11px] font-mono font-medium text-slate-500 hover:text-cyan-700 px-2 py-1 rounded bg-slate-50 border border-slate-200"
-              title="Launch FastAPI Swagger UI"
+              Verify your network.
+              <br />
+              Prove compliance.
+            </h1>
+            <p
+              style={{
+                fontSize: 'clamp(16px, 2vw, 18px)',
+                lineHeight: 1.6,
+                color: 'var(--muted)',
+                maxWidth: 560,
+                margin: '0 auto 32px',
+              }}
             >
-              Swagger <ExternalLink className="w-3 h-3 text-cyan-600" />
-            </a>
-            <button
-              onClick={() => onEnterApp('dashboard')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-gradient-to-r from-brand-600 via-cyan-600 to-brand-700 hover:from-brand-700 hover:to-cyan-700 text-white text-xs font-semibold shadow-md shadow-cyan-500/20 transition-all hover:scale-[1.02]"
+              Upload firewall or router configs, get cited compliance fixes, and save tamper-proof audit evidence — completely offline.
+            </p>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+              <button type="button" className="aegis-btn-primary" onClick={() => onEnterApp?.('dashboard')}>
+                Open Command Center <ArrowRight size={16} />
+              </button>
+              <button type="button" className="aegis-btn-secondary" onClick={() => onEnterApp?.('audit')}>
+                <Upload size={15} /> Upload a Config
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                gap: '10px 24px',
+                marginTop: 40,
+                fontSize: 13,
+                color: 'var(--subtle)',
+              }}
             >
-              Enter Command Center <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* ── Hero Section ── */}
-      <section id="hero" className="relative z-10 pt-16 pb-20 md:pt-24 md:pb-28 border-b border-slate-200/80 overflow-hidden bg-gradient-to-b from-white/80 via-[#F8FAFC]/65 to-white/80 backdrop-blur-[2px]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-            {/* Left Column: Narrative */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-900 text-xs font-semibold tracking-wide uppercase shadow-2xs">
-                <span className="w-2 h-2 rounded-full bg-cyan-500 animate-pulse" />
-                Sovereign Cyber Network Assurance Platform
-              </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-950 leading-[1.12]">
-                VERIFY EVERY CONFIGURATION.{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-cyan-600 to-cyan-500">
-                  PROVE EVERY DECISION.
+              {['Air-Gapped Ready', 'Local AI Only', 'Citation Backed', 'SHA-256 Sealed'].map(label => (
+                <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <CheckCircle2 size={14} style={{ color: 'var(--green)' }} />
+                  {label}
                 </span>
-              </h1>
-
-              <p className="text-lg text-slate-600 leading-relaxed max-w-2xl font-normal">
-                AEGIS-NTRO combines multi-vendor network compliance auditing, sovereign AI reasoning,
-                regulatory evidence, configuration drift detection, and cryptographically verifiable audit
-                trails into a single mission-critical platform.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <button
-                  onClick={() => onEnterApp('dashboard')}
-                  className="inline-flex items-center gap-2.5 px-6 py-3 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm hover:shadow transition-all"
-                >
-                  Enter Command Center <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => scrollTo('workflow')}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white border border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900 text-sm font-semibold transition-all shadow-sm"
-                >
-                  Explore Platform
-                </button>
-              </div>
-
-              {/* Guarantees / Badges */}
-              <div className="pt-6 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-medium text-slate-600">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Air-Gapped Ready</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>Local AI Reasoning</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>Citation Grounded</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Cryptographic Proof</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Realistic Application Preview */}
-            <div className="lg:col-span-5">
-              <div className="rounded-xl border border-slate-200 bg-white/95 p-5 shadow-elevated relative">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span className="text-xs font-bold text-slate-800 tracking-wider uppercase">
-                      Core Gateway Perimeter (Cisco ASA)
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-mono font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                    RUN-ID: 7d51865a
-                  </span>
-                </div>
-
-                {/* Score & KPI Strip */}
-                <div className="grid grid-cols-2 gap-3 my-4">
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-100">
-                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      Compliance Score
-                    </div>
-                    <div className="text-2xl font-bold text-slate-900 mt-0.5">94.2%</div>
-                    <div className="text-[11px] text-emerald-700 font-medium mt-1 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Standard Baseline
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-100">
-                    <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      Critical Findings
-                    </div>
-                    <div className="text-2xl font-bold text-red-600 mt-0.5">02</div>
-                    <div className="text-[11px] text-slate-500 font-medium mt-1">Requires Remediation</div>
-                  </div>
-                </div>
-
-                {/* Active Sample Finding */}
-                <div className="p-3.5 rounded-lg border border-red-200 bg-red-50/40 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800">
-                      CRITICAL · AC-4
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500">NIST SP 800-53 R5</span>
-                  </div>
-                  <div className="font-semibold text-slate-900">
-                    Unrestricted Inbound Flow Detected
-                  </div>
-                  <div className="font-mono text-[11px] text-slate-700 bg-white/80 p-2 rounded border border-red-100 truncate">
-                    access-list OUTSIDE_IN extended permit ip any any
-                  </div>
-                  <div className="text-[11px] text-slate-600 flex items-center gap-1 pt-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-                    <span>Cited: Section 3.4 AC-4, Page 47 (Official CSRC Link)</span>
-                  </div>
-                </div>
-
-                {/* Evidence Ledger Seal */}
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500 font-medium">Evidence Integrity:</span>
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> VERIFIED (Block #1284)
-                  </span>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Trust Strip ── */}
-      <section className="py-10 bg-white/70 backdrop-blur-[2px] border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500 mb-6">
-            Built for Environments Where Evidence Matters
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-12 md:gap-16 text-sm font-semibold text-slate-700">
-            <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-brand-600" /> Defense Organizations
-            </div>
-            <div className="flex items-center gap-2">
-              <Server className="w-4 h-4 text-brand-600" /> Critical Infrastructure
-            </div>
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-brand-600" /> Security Operations Centers
-            </div>
-            <div className="flex items-center gap-2">
-              <FileCheck className="w-4 h-4 text-brand-600" /> Regulatory Compliance
-            </div>
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-brand-600" /> National Technical Research
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Visual Workflow ── */}
-      <section id="workflow" className="py-20 border-b border-slate-200/80 bg-[#F8FAFC]/75 backdrop-blur-[2px]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="text-xs font-bold text-brand-600 tracking-wider uppercase mb-2">
-              Verified Pipeline
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-              FROM CONFIGURATION TO VERIFIED EVIDENCE
-            </h2>
-            <p className="text-base text-slate-600 mt-3 font-normal">
-              AEGIS-NTRO deterministically parses raw network configurations, maps policy rules against
-              authoritative regulatory publications, and generates an unalterable evidence trail.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {[
-              {
-                step: '01',
-                icon: Terminal,
-                title: 'Network Config',
-                desc: 'Ingests Cisco, Palo Alto, Juniper, or Fortinet running configurations.',
-              },
-              {
-                step: '02',
-                icon: Search,
-                title: 'Policy Analysis',
-                desc: 'Normalizes ACLs, NAT policies, crypto parameters, and services into AST.',
-              },
-              {
-                step: '03',
-                icon: Database,
-                title: 'Regulatory Control',
-                desc: 'Matches rules against NIST SP 800-53, CIS v8, ISO 27001, and PCI-DSS.',
-              },
-              {
-                step: '04',
-                icon: FileCheck,
-                title: 'Verified Citation',
-                desc: 'Pairs every violation with exact publication title, section, and page number.',
-              },
-              {
-                step: '05',
-                icon: ShieldCheck,
-                title: 'Remediation',
-                desc: 'Generates hardened CLI replacement commands to eliminate the gap.',
-              },
-              {
-                step: '06',
-                icon: Blocks,
-                title: 'Immutable Evidence',
-                desc: 'Anchors audit hash and configuration snapshot into SHA-256 Merkle ledger.',
-              },
-            ].map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-3">
-                    <span className="font-bold text-brand-600">{item.step}</span>
-                    <item.icon className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900 mb-1">{item.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed font-normal">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Capabilities (6 Layers of Assurance) ── */}
-      <section id="capabilities" className="py-20 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="text-xs font-bold text-brand-600 tracking-wider uppercase mb-2">
-              Comprehensive Defense
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-              ONE PLATFORM. SIX LAYERS OF ASSURANCE.
-            </h2>
-            <p className="text-base text-slate-600 mt-3 font-normal">
-              Purpose-built capabilities engineered to provide mathematical confidence in network security compliance.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[
-              {
-                icon: Server,
-                title: '1. Multi-Vendor Compliance',
-                desc: 'Analyze Cisco IOS/ASA, Palo Alto PAN-OS, Juniper JunOS, and Fortinet FortiOS syntax seamlessly against security frameworks without vendor lock-in.',
-              },
-              {
-                icon: FileCheck,
-                title: '2. Citation-Native Intelligence',
-                desc: 'Generate answers grounded in verified regulatory sources. Every finding includes exact control IDs, section titles, and page references.',
-              },
-              {
-                icon: GitCompare,
-                title: '3. Configuration Drift',
-                desc: 'Identify unauthorized deviations from hardened baselines. Detect permissive rules, altered cryptographic profiles, and audit score regressions.',
-              },
-              {
-                icon: ShieldCheck,
-                title: '4. Hardened Remediation',
-                desc: 'Translate compliance findings into actionable, syntax-accurate configuration replacement blocks ready for peer review and change management.',
-              },
-              {
-                icon: Blocks,
-                title: '5. Immutable Evidence Ledger',
-                desc: 'Anchor audit findings and snapshot hashes into a cryptographically verifiable SHA-256 Merkle chain, providing tamper-proof legal receipts.',
-              },
-              {
-                icon: Cpu,
-                title: '6. Sovereign Local AI',
-                desc: 'Execute all natural language reasoning and parsing using local Mistral-7B inference. Zero external API calls, zero telemetry, 100% air-gap ready.',
-              },
-            ].map((cap, idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-6 hover:bg-white hover:border-slate-300 transition-all shadow-sm"
-              >
-                <div className="w-10 h-10 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-600 mb-4">
-                  <cap.icon className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900 mb-2">{cap.title}</h3>
-                <p className="text-sm text-slate-600 leading-relaxed font-normal">{cap.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Sovereign AI Section ── */}
-      <section id="sovereign-ai" className="py-20 border-b border-slate-200 bg-[#F8FAFC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <div className="text-xs font-bold text-brand-600 tracking-wider uppercase">
-                Privacy & Data Sovereignty
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-                INTELLIGENCE WITHOUT DATA EXFILTRATION
+        {/* ── How It Works (3 Steps + Simple Preview) ── */}
+        <section id="how-it-works" className="aegis-section">
+          <div className="aegis-container">
+            <div style={{ textAlign: 'center', maxWidth: 560, margin: '0 auto 44px' }}>
+              <div className="aegis-eyebrow">How it works</div>
+              <h2 className="aegis-serif" style={{ fontSize: 'clamp(28px, 3.6vw, 38px)', margin: '0 0 10px', color: 'var(--ink-strong)' }}>
+                Three simple steps to an audit.
               </h2>
-              <p className="text-base text-slate-600 leading-relaxed font-normal">
-                AEGIS-NTRO is designed for controlled environments where sensitive network topology,
-                firewall rule sets, and cryptographic secrets must remain strictly inside sovereign infrastructure.
+              <p style={{ margin: 0, fontSize: 15, color: 'var(--muted)' }}>
+                No cloud uploads, no complex setup, no guesswork.
               </p>
-
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <div className="p-4 rounded-lg bg-white border border-slate-200">
-                  <div className="text-xs font-bold text-slate-900">AIR-GAPPED READY</div>
-                  <div className="text-xs text-slate-600 mt-1">Zero dependency on external cloud LLM APIs.</div>
-                </div>
-                <div className="p-4 rounded-lg bg-white border border-slate-200">
-                  <div className="text-xs font-bold text-slate-900">LOCAL INFERENCE</div>
-                  <div className="text-xs text-slate-600 mt-1">Local Mistral-7B Q4 reasoning on sovereign nodes.</div>
-                </div>
-                <div className="p-4 rounded-lg bg-white border border-slate-200">
-                  <div className="text-xs font-bold text-slate-900">PRIVATE VECTORS</div>
-                  <div className="text-xs text-slate-600 mt-1">Dense embeddings indexed in PostgreSQL pgvector.</div>
-                </div>
-                <div className="p-4 rounded-lg bg-white border border-slate-200">
-                  <div className="text-xs font-bold text-slate-900">CONTROLLED PROCESS</div>
-                  <div className="text-xs text-slate-600 mt-1">Predictable, deterministic token generation.</div>
-                </div>
-              </div>
             </div>
 
-            <div className="lg:col-span-6">
-              <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">
-                  Sovereign Processing Flow
-                </div>
-                <div className="space-y-3 font-mono text-xs">
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <span className="text-slate-800 font-semibold">1. NETWORK CONFIGURATION</span>
-                    <span className="text-brand-600 font-bold">Local File</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+              {STEPS.map(step => (
+                <div key={step.num} className="aegis-card">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+                    <span style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12, color: 'var(--subtle)' }}>{step.num}</span>
+                    <step.icon size={18} style={{ color: 'var(--ink)' }} />
                   </div>
-                  <div className="text-center text-slate-400">↓</div>
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <span className="text-slate-800 font-semibold">2. HYBRID PGVECTOR RAG</span>
-                    <span className="text-brand-600 font-bold">Local Database</span>
-                  </div>
-                  <div className="text-center text-slate-400">↓</div>
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-                    <span className="text-slate-800 font-semibold">3. LOCAL AI ENGINE</span>
-                    <span className="text-brand-600 font-bold">Mistral-7B Q4</span>
-                  </div>
-                  <div className="text-center text-slate-400">↓</div>
-                  <div className="p-3 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-between">
-                    <span className="text-brand-900 font-semibold">4. VERIFIED AUDIT EVIDENCE</span>
-                    <span className="text-emerald-700 font-bold">Cited & Sealed</span>
-                  </div>
+                  <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 600, color: 'var(--ink-strong)' }}>{step.title}</h3>
+                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--muted)' }}>{step.desc}</p>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Citation-Native AI Section ── */}
-      <section className="py-20 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="text-xs font-bold text-brand-600 tracking-wider uppercase mb-2">
-              Hallucination Defense
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-              AI THAT KNOWS WHEN TO STAY SILENT
-            </h2>
-            <p className="text-base text-slate-600 mt-3 font-normal">
-              Unlike generic chatbots that guess when evidence is missing, AEGIS enforces a strict{' '}
-              <strong className="text-slate-900 font-semibold">"Citation or Silence"</strong> invariant.
-              If regulatory ground-truth is insufficient, the model explicitly refuses to speculate.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Grounded Path */}
-            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 w-fit mb-3">
-                <CheckCircle2 className="w-3.5 h-3.5" /> GROUNDED QUERY RESPONSE
-              </div>
-              <p className="text-xs text-slate-600 mb-4">
-                When indexed regulatory guidance exists, AEGIS returns exact, actionable synthesis with verified citations.
-              </p>
-              <div className="p-4 rounded-lg bg-white border border-slate-200 text-xs space-y-2">
-                <div className="font-semibold text-slate-900">
-                  "Unrestricted inbound traffic (permit ip any any) violates boundary protection."
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-2">
-                  <span className="px-2 py-0.5 rounded bg-brand-50 border border-brand-200 text-brand-700 font-mono text-[11px] font-semibold">
-                    NIST AC-4 · PAGE 47
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-brand-50 border border-brand-200 text-brand-700 font-mono text-[11px] font-semibold">
-                    CIS 4.1
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-brand-50 border border-brand-200 text-brand-700 font-mono text-[11px] font-semibold">
-                    PCI-DSS 4.0 · REQ 1.2
-                  </span>
-                </div>
-              </div>
+              ))}
             </div>
 
-            {/* Silence Path */}
-            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-6 shadow-sm">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 w-fit mb-3">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> INSUFFICIENT EVIDENCE DETECTED
+            {/* Simple interactive sample finding */}
+            <div className="aegis-card" style={{ marginTop: 20, padding: 24 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
+                <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink-strong)' }}>
+                  Example audit result
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {EXAMPLES.map((item, i) => (
+                    <button
+                      key={item.vendor}
+                      type="button"
+                      className={`aegis-tab-btn ${selected === i ? 'is-active' : ''}`}
+                      onClick={() => setSelected(i)}
+                    >
+                      {item.vendor}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <p className="text-xs text-slate-600 mb-4">
-                When queries target unverified, out-of-distribution, or fictitious subjects, AEGIS triggers sovereign silence.
-              </p>
-              <div className="p-4 rounded-lg bg-white border border-amber-200 text-xs space-y-2">
-                <div className="text-amber-800 font-semibold flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                  INSUFFICIENT VERIFIED INTELLIGENCE
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5 }}>
+                <div style={{ background: 'var(--red-bg)', border: '1px solid var(--red-border)', color: 'var(--red)', borderRadius: 6, padding: '12px 14px', wordBreak: 'break-word' }}>
+                  <div style={{ fontSize: 10, opacity: 0.8, marginBottom: 6 }}>ISSUE FOUND</div>
+                  {example.issue}
                 </div>
-                <div className="text-slate-600 text-[11px]">
-                  "The sovereign repository does not contain sufficient verified evidence to answer this query. No unsupported inference was generated."
+                <div style={{ background: 'var(--green-bg)', border: '1px solid var(--green-border)', color: 'var(--green)', borderRadius: 6, padding: '12px 14px', wordBreak: 'break-word' }}>
+                  <div style={{ fontSize: 10, opacity: 0.8, marginBottom: 6 }}>SUGGESTED FIX</div>
+                  {example.fix}
                 </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 14, fontSize: 12.5, color: 'var(--muted)' }}>
+                <span>Citation: <strong style={{ color: 'var(--ink)' }}>{example.source}</strong></span>
+                <span style={{ fontFamily: 'ui-monospace, monospace', color: 'var(--green)' }}>
+                  Sealed in Block {example.block}
+                </span>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Evidence Vault & Cryptographic Ledger Section ── */}
-      <section id="evidence" className="py-20 border-b border-slate-200/90 bg-gradient-to-b from-[#F8FAFC]/85 via-cyan-50/20 to-[#F8FAFC]/85 backdrop-blur-[2px]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="text-xs font-bold text-cyan-700 tracking-wider uppercase mb-2 flex items-center justify-center gap-1.5">
-              <Blocks className="w-4 h-4 text-cyan-600" />
-              <span>Immutable Audit Trail</span>
+        {/* ── Features (Clean 2x2 Grid) ── */}
+        <section id="features" className="aegis-section">
+          <div className="aegis-container">
+            <div style={{ textAlign: 'center', maxWidth: 560, margin: '0 auto 44px' }}>
+              <div className="aegis-eyebrow">Features</div>
+              <h2 className="aegis-serif" style={{ fontSize: 'clamp(28px, 3.6vw, 38px)', margin: '0 0 10px', color: 'var(--ink-strong)' }}>
+                Everything you need. Nothing extra.
+              </h2>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-              CRYPTOGRAPHIC EVIDENCE & TAMPER-PROOF LEDGER
-            </h2>
-            <p className="text-base text-slate-600 mt-3 font-normal">
-              Eliminate disputes during defense inspections and regulatory audits. Every configuration snapshot and compliance finding is cryptographically bound into an immutable SHA-256 Merkle chain.
-            </p>
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* Left: Pillars */}
-            <div className="lg:col-span-6 space-y-4">
-              <div className="rounded-xl border border-cyan-200 bg-white/90 p-5 shadow-sm space-y-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-cyan-50 text-cyan-700 flex items-center justify-center font-bold">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">SHA-256 Merkle Root Construction</h3>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Raw network device configs, normalized AST policy structures, and detected regulatory gaps are hashed into a deterministic Merkle root. Any retroactive alteration invalidates the entire block signature.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white/90 p-5 shadow-sm space-y-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">Non-Repudiation for Defense Audits</h3>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Provides military and intelligence grade receipts for compliance officers, proving precisely which rule violated which NIST or CIS safeguard at the exact timestamp of execution.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white/90 p-5 shadow-sm space-y-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center font-bold">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">Independent Cryptographic Verification</h3>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Verify historical audits locally or export cryptographically signed proof manifests for third-party regulatory inspection.
-                </p>
-              </div>
-
-              <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+              {FEATURES.map(feat => (
                 <button
-                  onClick={() => onEnterApp('blockchain')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all shadow-md shadow-brand-500/20"
+                  key={feat.title}
+                  type="button"
+                  className="aegis-card aegis-card-interactive"
+                  onClick={() => onEnterApp?.(feat.tab)}
+                  style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 20 }}
                 >
-                  <Blocks className="w-4 h-4" />
-                  Launch Live Blockchain Evidence Locker
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => onEnterApp('documentation')}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-semibold transition-all shadow-sm"
-                >
-                  <FileText className="w-3.5 h-3.5 text-cyan-600" />
-                  Read Evidence Specs
-                </button>
-              </div>
-            </div>
-
-            {/* Right: Live Interactive-Style Block Seal */}
-            <div className="lg:col-span-6">
-              <div className="rounded-xl border border-cyan-500/30 bg-slate-950 p-6 text-slate-200 font-mono shadow-xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="font-bold text-cyan-400">BLOCK #1284 SEALED</span>
-                  </div>
-                  <span className="text-[11px] text-slate-400">GENESIS + 1284</span>
-                </div>
-
-                <div className="space-y-3 my-4 text-xs">
                   <div>
-                    <span className="text-[10px] text-slate-500 block uppercase">Block Hash (SHA-256)</span>
-                    <span className="text-cyan-300 text-[11px] break-all select-all font-bold">
-                      0000a89f3b12c4e8d76a0129bc5f33e8a760b91e5d4218ac90e1f74b6201c87a
-                    </span>
+                    <div
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 8,
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-soft)',
+                        display: 'grid',
+                        placeItems: 'center',
+                        color: 'var(--ink-strong)',
+                        marginBottom: 16,
+                      }}
+                    >
+                      <feat.icon size={18} />
+                    </div>
+                    <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 600, color: 'var(--ink-strong)' }}>{feat.title}</h3>
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--muted)' }}>{feat.desc}</p>
                   </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 block uppercase">Previous Block Hash</span>
-                    <span className="text-slate-400 text-[11px] break-all">
-                      00007d12f45a0b9e812c34a90f12d56a78b0123e45c678a9b01234def567890a
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 block uppercase">Merkle Root (14 Audited Findings)</span>
-                    <span className="text-purple-300 text-[11px] break-all font-bold">
-                      4f9d2a68c091be5a73e810cd398241fa09b62a45d81c20e9812739fa8c102934
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 block uppercase">Raw Config Digest (Cisco-ASA-Perimeter.cfg)</span>
-                    <span className="text-emerald-300 text-[11px] break-all">
-                      e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-                    </span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">Cryptographic Seal:</span>
-                  <span className="text-emerald-400 font-bold bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> VERIFIED GENUINE
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--ink-strong)' }}>
+                    {feat.cta} <ArrowRight size={14} />
                   </span>
-                </div>
-              </div>
+                </button>
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Supported Frameworks ── */}
-      <section id="frameworks" className="py-20 border-b border-slate-200 bg-[#F8FAFC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="text-xs font-bold text-brand-600 tracking-wider uppercase mb-2">
-              Regulatory Standards
+        {/* ── Supported Standards ── */}
+        <section id="standards" className="aegis-section">
+          <div className="aegis-container">
+            <div style={{ textAlign: 'center', maxWidth: 540, margin: '0 auto 36px' }}>
+              <div className="aegis-eyebrow">Built-in standards</div>
+              <h2 className="aegis-serif" style={{ fontSize: 'clamp(26px, 3.2vw, 34px)', margin: 0, color: 'var(--ink-strong)' }}>
+                Grounded in official frameworks.
+              </h2>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-              INGESTED REGULATORY FRAMEWORKS
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+              {STANDARDS.map(std => (
+                <div
+                  key={std.name}
+                  className="aegis-card"
+                  style={{ padding: '20px', textAlign: 'center' }}
+                >
+                  <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-strong)' }}>{std.name}</div>
+                  <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>{std.detail}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Closing CTA ── */}
+        <section className="aegis-section" style={{ textAlign: 'center', padding: '92px 0' }}>
+          <div className="aegis-container" style={{ maxWidth: 620 }}>
+            <h2 className="aegis-serif" style={{ fontSize: 'clamp(30px, 4vw, 44px)', margin: '0 0 14px', color: 'var(--ink-strong)' }}>
+              Ready to audit your network?
             </h2>
-            <p className="text-base text-slate-600 mt-3 font-normal">
-              Official defense and enterprise cybersecurity standards ingested directly into PostgreSQL pgvector.
+            <p style={{ margin: '0 auto 28px', fontSize: 16, lineHeight: 1.55, color: 'var(--muted)' }}>
+              Start verifying configurations locally with zero external data sharing.
             </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                id: 'NIST SP 800-53 Rev 5',
-                focus: 'Federal & Defense Systems Security',
-                controls: '1,000+ Ingested Controls',
-                classes: 'AC, SC, IA, AU, CM Families',
-              },
-              {
-                id: 'CIS Controls v8.0',
-                focus: 'Enterprise Essential Cyber Hygiene',
-                controls: '153 Safeguards',
-                classes: 'Implementation Groups 1, 2, 3',
-              },
-              {
-                id: 'ISO/IEC 27001:2022',
-                focus: 'Information Security Management',
-                controls: '93 Controls',
-                classes: 'Annex A Security Controls',
-              },
-              {
-                id: 'PCI-DSS v4.0',
-                focus: 'Payment Network Boundary Defense',
-                controls: '12 Core Requirements',
-                classes: 'Requirements 1.0 - 12.0',
-              },
-            ].map((fw, idx) => (
-              <div
-                key={idx}
-                className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:border-brand-300 transition-all"
-              >
-                <div className="text-xs font-bold font-mono text-brand-700 bg-brand-50 border border-brand-200 px-2 py-1 rounded w-fit mb-3">
-                  {fw.id}
-                </div>
-                <div className="text-sm font-bold text-slate-900 mb-1">{fw.focus}</div>
-                <div className="text-xs text-slate-500 font-medium mb-3">{fw.controls}</div>
-                <div className="text-[11px] font-mono text-slate-600 bg-slate-50 p-2 rounded border border-slate-100">
-                  {fw.classes}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Architecture Section ── */}
-      <section id="architecture" className="py-20 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="text-xs font-bold text-brand-600 tracking-wider uppercase mb-2">
-              System Engineering
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight">
-              DESIGNED FOR SOVEREIGN INFRASTRUCTURE
-            </h2>
-            <p className="text-base text-slate-600 mt-3 font-normal">
-              High-performance, single-database architecture leveraging PostgreSQL 16 + pgvector for both
-              vector embeddings and relational state.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-8 max-w-4xl mx-auto shadow-sm">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-center text-xs">
-              <div className="p-4 rounded-lg bg-white border border-slate-200 font-mono">
-                <Server className="w-5 h-5 text-brand-600 mx-auto mb-2" />
-                <span className="font-bold text-slate-900 block">MULTI-VENDOR AST</span>
-                <span className="text-[11px] text-slate-500">Cisco, Palo, Juniper, Fortinet</span>
-              </div>
-              <div className="p-4 rounded-lg bg-white border border-slate-200 font-mono">
-                <Database className="w-5 h-5 text-brand-600 mx-auto mb-2" />
-                <span className="font-bold text-slate-900 block">POSTGRES + PGVECTOR</span>
-                <span className="text-[11px] text-slate-500">Dense HNSW + BM25 Lexical</span>
-              </div>
-              <div className="p-4 rounded-lg bg-white border border-slate-200 font-mono">
-                <Cpu className="w-5 h-5 text-brand-600 mx-auto mb-2" />
-                <span className="font-bold text-slate-900 block">MISTRAL-7B ENGINE</span>
-                <span className="text-[11px] text-slate-500">Deterministic Q4 Local LLM</span>
-              </div>
-              <div className="p-4 rounded-lg bg-white border border-slate-200 font-mono">
-                <Blocks className="w-5 h-5 text-brand-600 mx-auto mb-2" />
-                <span className="font-bold text-slate-900 block">EVIDENCE LEDGER</span>
-                <span className="text-[11px] text-slate-500">SHA-256 Merkle Blocks</span>
-              </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+              <button type="button" className="aegis-btn-primary" onClick={() => onEnterApp?.('dashboard')}>
+                Open Command Center <ArrowRight size={16} />
+              </button>
+              <button type="button" className="aegis-btn-secondary" onClick={() => onEnterApp?.('documentation')}>
+                Read Documentation
+              </button>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Final Call to Action ── */}
-      <section className="py-20 bg-gradient-to-b from-[#F8FAFC] to-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-brand-700 text-xs font-semibold uppercase tracking-wider">
-            Ready for Operation
-          </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 tracking-tight">
-            MAKE COMPLIANCE VERIFIABLE.
-          </h2>
-          <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto font-normal">
-            Bring configuration analysis, regulatory intelligence, remediation, and evidence integrity
-            into one sovereign security workflow.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            <button
-              onClick={() => onEnterApp('dashboard')}
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition-all"
-            >
-              Enter AEGIS Command Center <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => scrollTo('architecture')}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg bg-white border border-slate-300 hover:border-slate-400 text-slate-700 text-sm font-semibold shadow-sm transition-all"
-            >
-              Explore Architecture
-            </button>
-          </div>
+        {/* ── Monumental 3D WebGL2 AEGIS-NTRO Footer ── */}
+        <div className="footer-root">
+          <Footer onEnterApp={onEnterApp} onScrollTo={scrollTo} />
         </div>
-      </section>
-
-      {/* ── Minimal Footer ── */}
-      <footer className="border-t border-slate-200 py-10 bg-white text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-brand-600" />
-            <span className="font-bold text-slate-800">AEGIS-NTRO</span>
-            <span>— Sovereign Network Assurance & Compliance Intelligence</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-6 font-medium">
-            <button onClick={() => scrollTo('workflow')} className="hover:text-cyan-700 transition-colors">Platform</button>
-            <button onClick={() => scrollTo('evidence')} className="hover:text-cyan-700 transition-colors">Evidence</button>
-            <button onClick={() => scrollTo('sovereign-ai')} className="hover:text-cyan-700 transition-colors">Security</button>
-            <button onClick={() => onEnterApp('documentation')} className="hover:text-cyan-700 transition-colors">Documentation</button>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noreferrer" className="hover:text-cyan-700 transition-colors">Swagger API</a>
-            <span className="text-emerald-600 font-semibold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> All Systems Operational
-            </span>
-          </div>
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

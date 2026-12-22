@@ -1,0 +1,145 @@
+/* AEGIS Obsidian Command Center Theme — matches the entrance page */
+@font-face {
+  font-family: Faculty;
+  src: url('https://assets.21st.dev/42nd/studio/24677e9087264276f72ddc56eb844ccca31a16bc36ebff89ceab7c3b49d99be7/assets/FacultyGlyphic-Regular.woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+.cmd-shell {
+  --cmd-bg: #101010;
+  --cmd-sidebar: rgba(14, 14, 14, 0.92);
+  --cmd-header: rgba(16, 16, 16, 0.88);
+  --cmd-card: rgba(20, 20, 20, 0.78);
+  --cmd-card-strong: rgba(24, 24, 24, 0.9);
+  --cmd-card-hover: rgba(30, 30, 30, 0.88);
+  --cmd-border: rgba(255, 255, 255, 0.1);
+  --cmd-border-strong: rgba(255, 255, 255, 0.22);
+  --cmd-ink: #e5e5e5;
+  --cmd-ink-strong: #ffffff;
+  --cmd-muted: #9a9a9a;
+  --cmd-subtle: #6e6e6e;
+  --cmd-cta-bg: linear-gradient(#78a0d24d, #1e1e2200 45%, #ffbe8c4d), #ffffff;
+  --cmd-cta-ink: #0a0a0a;
+  --cmd-sec-bg: rgba(29, 29, 29, 0.85);
+  --cmd-active-bg: rgba(255, 255, 255, 0.08);
+  --cmd-code-bg: #0b0b0c;
+  --cmd-ok: #86efac;
+  --cmd-warn: #fcd34d;
+  --cmd-high: #fdba74;
+  --cmd-crit: #fca5a5;
+
+  background: var(--cmd-bg);
+  color: var(--cmd-ink);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.cmd-shell.is-light {
+  --cmd-bg: #f6f6f4;
+  --cmd-sidebar: rgba(252, 252, 250, 0.94);
+  --cmd-header: rgba(246, 246, 244, 0.92);
+  --cmd-card: rgba(255, 255, 255, 0.82);
+  --cmd-card-strong: rgba(255, 255, 255, 0.95);
+  --cmd-card-hover: rgba(255, 255, 255, 0.96);
+  --cmd-border: rgba(15, 23, 42, 0.12);
+  --cmd-border-strong: rgba(15, 23, 42, 0.26);
+  --cmd-ink: #1e1e1e;
+  --cmd-ink-strong: #0a0a0a;
+  --cmd-muted: #52524e;
+  --cmd-subtle: #6f6f69;
+  --cmd-cta-bg: linear-gradient(#78a0d24d, #1e1e2200 45%, #ffbe8c4d), #161616;
+  --cmd-cta-ink: #ffffff;
+  --cmd-sec-bg: rgba(236, 236, 232, 0.9);
+  --cmd-active-bg: rgba(15, 23, 42, 0.07);
+  --cmd-code-bg: #0f1115;
+  --cmd-ok: #15803d;
+  --cmd-warn: #b45309;
+  --cmd-high: #c2410c;
+  --cmd-crit: #b91c1c;
+  color-scheme: light;
+}
+
+.cmd-serif {
+  font-family: Faculty, Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.cmd-glass {
+  background: var(--cmd-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--cmd-border);
+  border-radius: 12px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.cmd-glass-hover:hover {
+  border-color: var(--cmd-border-strong);
+  background: var(--cmd-card-hover);
+  transform: translateY(-2px);
+}
+
+.cmd-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--cmd-cta-bg);
+  color: var(--cmd-cta-ink);
+  font-weight: 600;
+  border-radius: 7px;
+  border: 0;
+  box-shadow: inset 0 1px #fff3, inset 0 -1px #ffaa8c40, 0 1px 3px #05060a26;
+  transition: filter 0.18s ease, transform 0.18s ease;
+}
+
+.cmd-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.cmd-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cmd-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--cmd-sec-bg);
+  color: var(--cmd-ink-strong);
+  border: 1px solid var(--cmd-border);
+  border-radius: 7px;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.cmd-btn-secondary:hover {
+  border-color: var(--cmd-border-strong);
+}
+
+.cmd-pill {
+  background: var(--cmd-sec-bg);
+  border: 1px solid var(--cmd-border);
+  color: var(--cmd-muted);
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+}
+
+.cmd-shell.is-light .cmd-logo-invert {
+  filter: invert(1) brightness(0);
+}
+
+@keyframes cmdPulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(134, 239, 172, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(134, 239, 172, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(134, 239, 172, 0); }
+}
+
+.cmd-live-dot {
+  animation: cmdPulseRing 2.2s infinite;
+}

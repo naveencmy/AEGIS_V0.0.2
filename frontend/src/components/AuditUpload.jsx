@@ -1,37 +1,34 @@
 import React, { useState, useRef } from 'react';
 import {
   Upload,
-  FileText,
   X,
   Play,
-  RotateCcw,
-  CheckCircle2,
   AlertCircle,
   Cpu,
   Shield,
   Server,
   Wifi,
-  FileCode2,
   Loader2,
   Check,
   ChevronRight,
+  Terminal,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
-import { cn, getErrorMessage } from '../lib/utils';
+import { cn } from '../lib/utils';
 
 const VENDORS = [
-  { id: 'cisco_asa',   label: 'Cisco ASA',          sub: 'Adaptive Security Appliance', icon: Shield },
-  { id: 'cisco_ios',   label: 'Cisco IOS / XE',     sub: 'Enterprise Routers & Switches', icon: Server },
-  { id: 'palo_alto',   label: 'Palo Alto PAN-OS',   sub: 'Next-Gen Firewall XML',       icon: Wifi },
-  { id: 'juniper',     label: 'Juniper JunOS',      sub: 'Security Gateways & Switches', icon: Cpu },
-  { id: 'fortinet',    label: 'Fortinet FortiOS',   sub: 'FortiGate Security Fabric',   icon: Shield },
+  { id: 'cisco_asa', label: 'Cisco ASA',        sub: 'Adaptive Security Appliance', icon: Shield },
+  { id: 'cisco_ios', label: 'Cisco IOS / XE',   sub: 'Enterprise Routers & Switches', icon: Server },
+  { id: 'palo_alto', label: 'Palo Alto PAN-OS', sub: 'Next-Gen Firewall XML',       icon: Wifi },
+  { id: 'juniper',   label: 'Juniper JunOS',    sub: 'Security Gateways & Switches', icon: Cpu },
+  { id: 'fortinet',  label: 'Fortinet FortiOS', sub: 'FortiGate Security Fabric',   icon: Shield },
 ];
 
 const FRAMEWORKS = [
-  { id: 'nist_800_53_r5', label: 'NIST SP 800-53 Rev 5', sub: 'Federal & Defense — 1,000+ controls' },
-  { id: 'cis_v8',         label: 'CIS Controls v8',       sub: 'IG1 / IG2 / IG3 — 153 Safeguards' },
-  { id: 'iso27001_2022',  label: 'ISO/IEC 27001:2022',    sub: 'ISMS — Annex A Security Controls' },
-  { id: 'pci_dss_4_0',    label: 'PCI-DSS v4.0',         sub: 'Payment Perimeter Network Defense' },
+  { id: 'nist_800_53_r5', label: 'NIST SP 800-53 Rev 5', sub: 'Federal & Defense · 1,000+ controls' },
+  { id: 'cis_v8',         label: 'CIS Controls v8',       sub: 'IG1 / IG2 / IG3 · 153 Safeguards' },
+  { id: 'iso27001_2022',  label: 'ISO/IEC 27001:2022',    sub: 'ISMS · Annex A Security Controls' },
+  { id: 'pci_dss_4_0',    label: 'PCI-DSS v4.0',          sub: 'Payment Perimeter Network Defense' },
 ];
 
 const SAMPLE_CONFIGS = {
@@ -106,7 +103,7 @@ banner motd ^
 export function AuditUpload({ onAuditCreated }) {
   const [selectedVendor, setSelectedVendor] = useState('cisco_asa');
   const [deviceName, setDeviceName] = useState('BORDER-FW-01');
-  const [inputMode, setInputMode] = useState('paste'); // 'paste' | 'file'
+  const [inputMode, setInputMode] = useState('paste');
   const [configText, setConfigText] = useState(SAMPLE_CONFIGS.cisco_asa);
   const [file, setFile] = useState(null);
   const [selectedFrameworks, setSelectedFrameworks] = useState([
@@ -174,13 +171,11 @@ export function AuditUpload({ onAuditCreated }) {
     setError(null);
     setProgressStep(0);
 
-    // Simulated progress timer while backend processes
     const stepInterval = setInterval(() => {
       setProgressStep((prev) => (prev < PROGRESS_STEPS.length - 1 ? prev + 1 : prev));
     }, 1200);
 
     try {
-      // 1. Upload device config
       const formData = new FormData();
       if (file) {
         formData.append('file', file);
@@ -194,7 +189,6 @@ export function AuditUpload({ onAuditCreated }) {
       const uploadRes = await endpoints.uploadDevice(formData);
       const deviceConfigId = uploadRes.data.id || uploadRes.data.device_config_id;
 
-      // 2. Trigger Compliance Audit
       const auditRes = await endpoints.createAudit({
         device_config_id: deviceConfigId,
         frameworks: selectedFrameworks,
@@ -211,93 +205,71 @@ export function AuditUpload({ onAuditCreated }) {
       console.error('Audit execution error:', err);
       const detail = err.response?.data?.detail;
       let errorMsg = 'Failed to execute compliance audit. Check backend connectivity.';
-      if (typeof detail === 'string') {
-        errorMsg = detail;
-      } else if (Array.isArray(detail)) {
-        errorMsg = detail.map((d) => (typeof d === 'string' ? d : d.msg || JSON.stringify(d))).join('; ');
-      } else if (detail && typeof detail === 'object') {
-        errorMsg = detail.message || JSON.stringify(detail);
-      } else if (err.message) {
-        errorMsg = err.message;
-      }
+      if (typeof detail === 'string') errorMsg = detail;
+      else if (Array.isArray(detail)) errorMsg = detail.map((d) => (typeof d === 'string' ? d : d.msg || JSON.stringify(d))).join('; ');
+      else if (detail && typeof detail === 'object') errorMsg = detail.message || JSON.stringify(detail);
+      else if (err.message) errorMsg = err.message;
       setError(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
+  const lineCount = configText ? configText.split('\n').length : 0;
+
   return (
-    <div className="space-y-8">
-      {/* ── 5-Step Progress Header ── */}
-      <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="space-y-6">
+      {/* ── Sleek 5-Step Pipeline Strip ── */}
+      <div className="cmd-glass px-5 py-4">
         <div className="flex items-center justify-between max-w-4xl mx-auto">
           {[
             { step: '01', label: 'DEVICE' },
-            { step: '02', label: 'CONFIGURATION' },
+            { step: '02', label: 'CONFIG' },
             { step: '03', label: 'FRAMEWORKS' },
             { step: '04', label: 'AUDIT' },
             { step: '05', label: 'RESULTS' },
-          ].map((item, idx) => (
-            <React.Fragment key={item.step}>
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    'w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold font-mono',
-                    idx <= 2
-                      ? 'bg-brand-600 text-white'
-                      : 'bg-slate-100 text-slate-500'
-                  )}
-                >
-                  {item.step}
-                </span>
-                <span className="hidden sm:inline text-xs font-bold tracking-wider text-slate-700">
-                  {item.label}
-                </span>
-              </div>
-              {idx < 4 && <ChevronRight className="w-4 h-4 text-slate-300" />}
-            </React.Fragment>
-          ))}
+          ].map((item, idx) => {
+            const active = loading ? idx <= 3 : idx <= 2;
+            return (
+              <React.Fragment key={item.step}>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={cn(
+                      'w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold font-mono border transition-all',
+                      loading && idx === 3 && 'cmd-live-dot'
+                    )}
+                    style={{
+                      background: active ? 'var(--cmd-ink-strong)' : 'transparent',
+                      color: active ? 'var(--cmd-bg)' : 'var(--cmd-subtle)',
+                      borderColor: active ? 'var(--cmd-ink-strong)' : 'var(--cmd-border)',
+                    }}
+                  >
+                    {item.step}
+                  </span>
+                  <span
+                    className="hidden sm:inline text-[10.5px] font-mono tracking-[0.12em]"
+                    style={{ color: active ? 'var(--cmd-ink-strong)' : 'var(--cmd-subtle)' }}
+                  >
+                    {item.label}
+                  </span>
+                </div>
+                {idx < 4 && (
+                  <ChevronRight className="w-3.5 h-3.5 opacity-40" style={{ color: 'var(--cmd-subtle)' }} />
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
       </div>
 
-      {/* ── Pre-Audit Directives & Highlighted Scope ── */}
-      <div className="cyber-point-card bg-gradient-to-r from-cyan-50/50 via-white to-blue-50/30 border border-cyan-200/90 shadow-sm rounded-xl p-4">
-        <div className="flex items-center justify-between pb-2.5 border-b border-cyan-100">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-cyan-500 animate-pulse" />
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
-              Audit Execution Directives & Scope
-            </span>
-          </div>
-          <span className="cyber-key-pill text-[10px]">
-            ★ CORE WORKBENCH RULES
-          </span>
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
-          <div className="cyber-bullet-item text-slate-700">
-            <strong className="text-slate-950 font-bold bg-cyan-100/70 px-1.5 py-0.5 rounded border border-cyan-300 mr-1.5">
-              ★ MAIN RULE:
-            </strong>
-            Input raw vendor running configurations. Passwords, hashes, and secrets are evaluated for cryptographic weakness strictly inside the air-gapped boundary.
-          </div>
-          <div className="cyber-bullet-item text-slate-700">
-            <strong className="text-slate-950 font-bold bg-cyan-100/70 px-1.5 py-0.5 rounded border border-cyan-300 mr-1.5">
-              ★ REASONING GATE:
-            </strong>
-            Violations are strictly validated by local Mistral-7B GBNF grammar constraints against ingested regulatory standards with zero hallucination.
-          </div>
-        </div>
-      </div>
-
-      {/* ── 01: Vendor Appliance Selection ── */}
+      {/* ── 01: Vendor Selector ── */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            01. Select Network Appliance & Vendor Platform
-          </label>
-          <span className="text-xs text-cyan-700 font-semibold flex items-center gap-1 font-mono">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.14em]" style={{ color: 'var(--cmd-subtle)' }}>
+            01 · Select Network Appliance
+          </span>
+          <span className="text-[10.5px] font-mono inline-flex items-center gap-1.5" style={{ color: 'var(--cmd-muted)' }}>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             Deterministic AST Parsing
           </span>
         </div>
@@ -311,29 +283,29 @@ export function AuditUpload({ onAuditCreated }) {
                 key={v.id}
                 type="button"
                 onClick={() => handleVendorSelect(v.id)}
-                className={cn(
-                  'rounded-xl border p-4 text-left transition-all relative flex flex-col justify-between shadow-sm',
-                  isSelected
-                    ? 'border-cyan-500 bg-cyan-50/70 ring-1 ring-cyan-500 shadow-cyber-sm'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                )}
+                className="cmd-glass cmd-glass-hover p-4 text-left relative flex flex-col justify-between"
+                style={{
+                  borderColor: isSelected ? 'var(--cmd-ink-strong)' : 'var(--cmd-border)',
+                  background: isSelected ? 'var(--cmd-card-strong)' : 'var(--cmd-card)',
+                }}
               >
+                <div className="flex items-center justify-between mb-3">
+                  <Icon
+                    className="w-5 h-5"
+                    style={{ color: isSelected ? 'var(--cmd-ink-strong)' : 'var(--cmd-subtle)' }}
+                  />
+                  {isSelected && (
+                    <span
+                      className="w-4 h-4 rounded-full flex items-center justify-center"
+                      style={{ background: 'var(--cmd-ink-strong)', color: 'var(--cmd-bg)' }}
+                    >
+                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                    </span>
+                  )}
+                </div>
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <Icon
-                      className={cn(
-                        'w-5 h-5',
-                        isSelected ? 'text-cyan-600' : 'text-slate-400'
-                      )}
-                    />
-                    {isSelected && (
-                      <span className="w-4 h-4 rounded-full bg-cyan-600 text-white flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-bold text-slate-900 text-xs">{v.label}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{v.sub}</div>
+                  <div className="font-semibold text-xs" style={{ color: 'var(--cmd-ink-strong)' }}>{v.label}</div>
+                  <div className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--cmd-muted)' }}>{v.sub}</div>
                 </div>
               </button>
             );
@@ -341,131 +313,159 @@ export function AuditUpload({ onAuditCreated }) {
         </div>
       </div>
 
-      {/* ── 02: Configuration Input ── */}
+      {/* ── 02: Configuration Studio Buffer ── */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            02. Network Configuration Payload
-          </label>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500">Quick Samples:</span>
-            <button
-              onClick={() => handleVendorSelect('cisco_asa')}
-              className="text-[11px] font-semibold text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2 py-0.5 rounded border border-brand-200"
-            >
-              Cisco ASA
-            </button>
-            <button
-              onClick={() => handleVendorSelect('cisco_ios')}
-              className="text-[11px] font-semibold text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2 py-0.5 rounded border border-brand-200"
-            >
-              Cisco IOS
-            </button>
-            <button
-              onClick={() => handleVendorSelect('palo_alto')}
-              className="text-[11px] font-semibold text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2 py-0.5 rounded border border-brand-200"
-            >
-              Palo Alto XML
-            </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.14em]" style={{ color: 'var(--cmd-subtle)' }}>
+            02 · Network Configuration Payload
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] mr-1" style={{ color: 'var(--cmd-subtle)' }}>Samples:</span>
+            {[
+              ['cisco_asa', 'Cisco ASA'],
+              ['cisco_ios', 'Cisco IOS'],
+              ['palo_alto', 'Palo Alto XML'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleVendorSelect(id)}
+                className="cmd-btn-secondary px-2.5 py-1 text-[11px] font-mono"
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Input Format Mode Toggle & Device Identifier */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-3 rounded-t-xl border border-b-0 border-slate-200">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setInputMode('paste')}
-              className={cn(
-                'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors',
-                inputMode === 'paste'
-                  ? 'bg-brand-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              )}
-            >
-              Paste Configuration
-            </button>
-            <button
-              type="button"
-              onClick={() => setInputMode('file')}
-              className={cn(
-                'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors',
-                inputMode === 'file'
-                  ? 'bg-brand-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              )}
-            >
-              Upload File (.txt, .conf, .xml)
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500 font-medium">Device Name:</span>
-            <input
-              type="text"
-              value={deviceName}
-              onChange={(e) => setDeviceName(e.target.value)}
-              placeholder="e.g. BORDER-FW-01"
-              className="text-xs font-mono font-semibold px-2.5 py-1 rounded border border-slate-300 bg-slate-50 focus:bg-white text-slate-900 w-44"
-            />
-          </div>
-        </div>
-
-        {/* Editor Body */}
-        {inputMode === 'paste' ? (
-          <div className="rounded-b-xl border border-slate-200 overflow-hidden shadow-sm">
-            <div className="bg-slate-900 px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400 font-mono">
-              <span>ACTIVE INPUT BUFFER</span>
-              <span>{configText.split('\n').length} lines · {configText.length} bytes</span>
-            </div>
-            <textarea
-              value={configText}
-              onChange={(e) => setConfigText(e.target.value)}
-              rows={14}
-              placeholder="Paste raw router or firewall configuration here..."
-              className="w-full p-4 bg-slate-900 text-slate-100 font-mono text-xs leading-relaxed focus:outline-none resize-y selection:bg-brand-600 selection:text-white"
-              spellCheck={false}
-            />
-          </div>
-        ) : (
+        <div className="cmd-glass overflow-hidden">
+          {/* Toolbar */}
           <div
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleFileDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={cn(
-              'rounded-b-xl border-2 border-dashed p-12 text-center cursor-pointer transition-all bg-white',
-              dragOver ? 'border-brand-500 bg-brand-50/50' : 'border-slate-300 hover:border-slate-400'
-            )}
+            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 border-b"
+            style={{ borderColor: 'var(--cmd-border)' }}
           >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".txt,.conf,.cfg,.xml"
-              className="hidden"
-              onChange={(e) => e.target.files[0] && processFile(e.target.files[0])}
-            />
-            <div className="w-12 h-12 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3">
-              <Upload className="w-6 h-6" />
+            <div
+              className="inline-flex p-0.5 rounded-lg border w-fit"
+              style={{ borderColor: 'var(--cmd-border)', background: 'var(--cmd-active-bg)' }}
+            >
+              {[
+                ['paste', 'Paste Config'],
+                ['file', 'Upload File'],
+              ].map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setInputMode(mode)}
+                  className="px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+                  style={{
+                    background: inputMode === mode ? 'var(--cmd-ink-strong)' : 'transparent',
+                    color: inputMode === mode ? 'var(--cmd-bg)' : 'var(--cmd-muted)',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <div className="text-sm font-bold text-slate-800">
-              {file ? file.name : 'Click to select or drag and drop network configuration'}
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono" style={{ color: 'var(--cmd-subtle)' }}>DEVICE</span>
+              <input
+                type="text"
+                value={deviceName}
+                onChange={(e) => setDeviceName(e.target.value)}
+                placeholder="BORDER-FW-01"
+                className="text-xs font-mono font-semibold px-3 py-1.5 rounded-md border w-44 focus:outline-none"
+                style={{
+                  background: 'var(--cmd-active-bg)',
+                  borderColor: 'var(--cmd-border)',
+                  color: 'var(--cmd-ink-strong)',
+                }}
+              />
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Supports Cisco running-config, Palo Alto XML export, JunOS flat set syntax, FortiOS full-config
-            </p>
           </div>
-        )}
+
+          {inputMode === 'paste' ? (
+            <div style={{ background: 'var(--cmd-code-bg)' }}>
+              {/* Terminal Chrome Bar */}
+              <div
+                className="px-4 py-2 border-b flex items-center justify-between text-[11px] font-mono"
+                style={{ borderColor: 'rgba(255,255,255,0.08)', color: '#8a8a8a' }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
+                  </span>
+                  <Terminal className="w-3 h-3 opacity-60" />
+                  <span>{(deviceName || 'config').toLowerCase()}.cfg</span>
+                </div>
+                <span>{lineCount} lines · {configText.length} bytes</span>
+              </div>
+
+              {/* Gutter + Editor */}
+              <div className="flex max-h-[380px] overflow-auto">
+                <div
+                  aria-hidden="true"
+                  className="select-none py-4 px-3 text-right font-mono text-xs leading-relaxed border-r shrink-0"
+                  style={{ borderColor: 'rgba(255,255,255,0.06)', color: '#4d4d52' }}
+                >
+                  {Array.from({ length: Math.max(1, lineCount) }, (_, i) => (
+                    <div key={i}>{i + 1}</div>
+                  ))}
+                </div>
+                <textarea
+                  value={configText}
+                  onChange={(e) => setConfigText(e.target.value)}
+                  rows={Math.max(14, Math.min(20, lineCount + 1))}
+                  placeholder="Paste raw router or firewall configuration here..."
+                  className="flex-1 p-4 bg-transparent text-[#e2e8f0] font-mono text-xs leading-relaxed focus:outline-none resize-none selection:bg-white/20"
+                  spellCheck={false}
+                />
+              </div>
+            </div>
+          ) : (
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleFileDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className="p-14 text-center cursor-pointer transition-all"
+              style={{
+                background: dragOver ? 'var(--cmd-active-bg)' : 'transparent',
+              }}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.conf,.cfg,.xml"
+                className="hidden"
+                onChange={(e) => e.target.files[0] && processFile(e.target.files[0])}
+              />
+              <div
+                className="w-12 h-12 rounded-full border flex items-center justify-center mx-auto mb-3"
+                style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border-strong)', color: 'var(--cmd-ink-strong)' }}
+              >
+                <Upload className="w-5 h-5" />
+              </div>
+              <div className="text-sm font-semibold" style={{ color: 'var(--cmd-ink-strong)' }}>
+                {file ? file.name : 'Drop configuration file or click to browse'}
+              </div>
+              <p className="text-xs mt-1.5" style={{ color: 'var(--cmd-muted)' }}>
+                Supports .txt, .conf, .cfg, and .xml exports across Cisco, Palo Alto, Juniper &amp; Fortinet
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* ── 03: Framework Selection ── */}
+      {/* ── 03: Target Frameworks ── */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            03. Target Regulatory Frameworks & Standards
-          </label>
-          <span className="text-xs text-cyan-700 font-semibold font-mono flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
+          <span className="text-[10.5px] font-mono uppercase tracking-[0.14em]" style={{ color: 'var(--cmd-subtle)' }}>
+            03 · Target Regulatory Frameworks
+          </span>
+          <span className="text-[10.5px] font-mono" style={{ color: 'var(--cmd-muted)' }}>
             PostgreSQL pgvector Grounded
           </span>
         </div>
@@ -474,32 +474,31 @@ export function AuditUpload({ onAuditCreated }) {
           {FRAMEWORKS.map((fw) => {
             const isChecked = selectedFrameworks.includes(fw.id);
             return (
-              <div
+              <button
+                type="button"
                 key={fw.id}
                 onClick={() => handleFrameworkToggle(fw.id)}
-                className={cn(
-                  'rounded-xl border p-4 cursor-pointer transition-all flex items-start justify-between shadow-sm select-none',
-                  isChecked
-                    ? 'border-cyan-500 bg-cyan-50/70 ring-1 ring-cyan-500 shadow-cyber-sm'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
-                )}
+                className="cmd-glass cmd-glass-hover p-4 text-left flex items-start justify-between gap-3"
+                style={{
+                  borderColor: isChecked ? 'var(--cmd-ink-strong)' : 'var(--cmd-border)',
+                  background: isChecked ? 'var(--cmd-card-strong)' : 'var(--cmd-card)',
+                }}
               >
                 <div>
-                  <div className="font-bold text-xs text-slate-900">{fw.label}</div>
-                  <div className="text-[11px] text-slate-500 mt-1">{fw.sub}</div>
+                  <div className="font-semibold text-xs" style={{ color: 'var(--cmd-ink-strong)' }}>{fw.label}</div>
+                  <div className="text-[11px] mt-1" style={{ color: 'var(--cmd-muted)' }}>{fw.sub}</div>
                 </div>
-
-                <div
-                  className={cn(
-                    'w-4 h-4 rounded flex items-center justify-center shrink-0 mt-0.5 border transition-colors',
-                    isChecked
-                      ? 'bg-cyan-600 border-cyan-600 text-white'
-                      : 'border-slate-300 bg-white'
-                  )}
+                <span
+                  className="w-4 h-4 rounded flex items-center justify-center shrink-0 mt-0.5 border transition-colors"
+                  style={{
+                    background: isChecked ? 'var(--cmd-ink-strong)' : 'transparent',
+                    borderColor: isChecked ? 'var(--cmd-ink-strong)' : 'var(--cmd-border-strong)',
+                    color: 'var(--cmd-bg)',
+                  }}
                 >
                   {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
-                </div>
-              </div>
+                </span>
+              </button>
             );
           })}
         </div>
@@ -507,65 +506,61 @@ export function AuditUpload({ onAuditCreated }) {
 
       {/* ── Error Banner ── */}
       {error && (
-        <div className="p-4 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs flex items-center justify-between">
+        <div
+          className="p-4 rounded-xl border text-xs flex items-center justify-between gap-3"
+          style={{ background: 'rgba(239,68,68,0.12)', borderColor: 'rgba(252,165,165,0.35)', color: '#fca5a5' }}
+        >
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <button onClick={() => setError(null)} className="text-red-600 hover:text-red-900">
+          <button onClick={() => setError(null)} className="opacity-70 hover:opacity-100">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* ── Active Execution Step Tracker (When Loading) ── */}
+      {/* ── Loading Stepper ── */}
       {loading && (
-        <div className="rounded-xl border border-cyan-300 bg-cyan-50/80 p-5 shadow-cyber-sm space-y-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-cyan-950">
-            <span className="flex items-center gap-2">
-              <Loader2 className="w-4 h-4 text-cyan-600 animate-spin" />
+        <div className="cmd-glass p-5 space-y-3" style={{ borderColor: 'var(--cmd-border-strong)' }}>
+          <div className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-2 font-medium" style={{ color: 'var(--cmd-ink-strong)' }}>
+              <Loader2 className="w-4 h-4 animate-spin" />
               Sovereign Compliance Reasoning in Progress
             </span>
-            <span className="font-mono font-bold text-cyan-800">{progressStep + 1} / {PROGRESS_STEPS.length}</span>
+            <span className="font-mono" style={{ color: 'var(--cmd-muted)' }}>
+              {progressStep + 1} / {PROGRESS_STEPS.length}
+            </span>
           </div>
-
-          <div className="h-2 rounded-full bg-cyan-200 overflow-hidden">
+          <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--cmd-active-bg)' }}>
             <div
-              className="h-full bg-gradient-to-r from-cyan-500 to-cyan-600 transition-all duration-500 rounded-full"
-              style={{ width: `${((progressStep + 1) / PROGRESS_STEPS.length) * 100}%` }}
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${((progressStep + 1) / PROGRESS_STEPS.length) * 100}%`, background: '#86efac' }}
             />
           </div>
-
-          <div className="text-xs font-mono text-cyan-900 font-semibold">
-            → {PROGRESS_STEPS[progressStep]}
-          </div>
+          <div className="text-xs font-mono text-emerald-300">→ {PROGRESS_STEPS[progressStep]}</div>
         </div>
       )}
 
-      {/* ── Execute Action Button ── */}
-      <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="text-xs text-slate-500">
-          Target Appliance: <strong className="text-slate-800 font-mono">{deviceName}</strong> · Frameworks:{' '}
-          <strong className="text-cyan-700 font-bold">{selectedFrameworks.length} Selected</strong>
+      {/* ── Execute Bar ── */}
+      <div className="cmd-glass px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="text-xs font-mono" style={{ color: 'var(--cmd-muted)' }}>
+          TARGET: <strong style={{ color: 'var(--cmd-ink-strong)' }}>{deviceName}</strong> · FRAMEWORKS:{' '}
+          <strong style={{ color: 'var(--cmd-ink-strong)' }}>{selectedFrameworks.length}</strong> · AIR-GAPPED
         </div>
 
         <button
           onClick={handleExecuteAudit}
           disabled={loading || (!configText.trim() && !file)}
-          className={cn(
-            'inline-flex items-center gap-2.5 px-6 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-white shadow-md transition-all',
-            loading || (!configText.trim() && !file)
-              ? 'bg-slate-400 cursor-not-allowed'
-              : 'bg-gradient-to-r from-brand-600 via-cyan-600 to-brand-700 hover:from-brand-700 hover:via-cyan-700 hover:to-brand-800 hover:shadow-cyber-sm hover:scale-[1.01]'
-          )}
+          className="cmd-btn-primary px-6 py-3 text-xs uppercase tracking-[0.08em]"
         >
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" /> Evaluating Configuration...
+              <Loader2 className="w-4 h-4 animate-spin" /> Evaluating...
             </>
           ) : (
             <>
-              <Play className="w-4 h-4 fill-current" /> RUN SOVEREIGN COMPLIANCE AUDIT
+              <Play className="w-3.5 h-3.5 fill-current" /> Run Compliance Audit
             </>
           )}
         </button>

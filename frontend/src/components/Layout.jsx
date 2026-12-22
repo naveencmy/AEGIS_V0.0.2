@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldCheck,
   LayoutDashboard,
   Upload,
   FileCheck,
@@ -10,43 +9,46 @@ import {
   BookOpen,
   Menu,
   X,
-  ExternalLink,
-  Cpu,
   Database,
-  CheckCircle2,
   ChevronRight,
-  User,
   Home,
-  FileText,
   FileCode,
-  Sparkles,
-  Radio,
+  Moon,
+  Sun,
+  ArrowLeft,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
 import { cn } from '../lib/utils';
-import { CyberBackground } from './CyberBackground';
+import { AsciiSentinel } from './ui/ascii-sentinel';
+import './CommandTheme.css';
 
-const NAV_ITEMS = [
+const MAIN_NAV_ITEMS = [
   { id: 'dashboard',     label: 'COMMAND CENTER',     icon: LayoutDashboard, title: 'Executive Command Center' },
   { id: 'audit',         label: 'AUDIT WORKBENCH',    icon: Upload,          title: 'Multi-Vendor Audit Workbench' },
   { id: 'reports',       label: 'COMPLIANCE REPORTS', icon: FileCheck,       title: 'Compliance Reports & Evidence' },
   { id: 'query',         label: 'RAG ASSISTANT',      icon: MessageSquare,   title: 'Sovereign Regulatory Intelligence' },
   { id: 'drift',         label: 'CONFIG DRIFT',       icon: GitCompare,      title: 'Configuration Drift & Regression' },
+];
+
+const DOCS_NAV_ITEMS = [
   { id: 'blockchain',    label: 'EVIDENCE LEDGER',    icon: Blocks,          title: 'Blockchain Evidence Ledger' },
   { id: 'frameworks',    label: 'KNOWLEDGE BASE',     icon: BookOpen,        title: 'Regulatory Knowledge Base' },
   { id: 'documentation', label: 'SYSTEM DOCS',        icon: FileCode,        title: 'System Documentation & API Reference' },
 ];
 
+const NAV_ITEMS = [...MAIN_NAV_ITEMS, ...DOCS_NAV_ITEMS];
+
 export function Layout({ activeTab, onTabChange, children }) {
   const [healthStatus, setHealthStatus] = useState('online');
-  const [healthData, setHealthData] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [light, setLight] = useState(false);
+
+  const isDocsMode = DOCS_NAV_ITEMS.some((d) => d.id === activeTab);
 
   useEffect(() => {
     endpoints
       .health()
       .then((res) => {
-        setHealthData(res.data);
         setHealthStatus(res.data.status === 'ok' ? 'online' : 'degraded');
       })
       .catch(() => setHealthStatus('offline'));
@@ -55,223 +57,327 @@ export function Layout({ activeTab, onTabChange, children }) {
   const activeItem = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC]/80 text-slate-900 font-sans selection:bg-cyan-100 selection:text-cyan-900 relative">
-      {/* ── Cyber Defense Animated Mesh Background ── */}
-      <CyberBackground />
+    <div className={cn('cmd-shell min-h-screen flex relative overflow-x-clip', light && 'is-light')}>
+      {/* ── Roaming ASCII + / Packet / Sentinel Background (NO center shield) ── */}
+      <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
+        <AsciiSentinel
+          fullPage
+          showShield={false}
+          background={light ? '#f6f6f4' : '#101010'}
+          gridColor={light ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.028)'}
+          shieldColor={light ? '#334e73' : '#7ea6cc'}
+          packetColor={light ? '#64748b' : '#7b8794'}
+          wakeColor={light ? '#94a3b8' : '#8a96a6'}
+          pulseColor={light ? '#1e3a8a' : '#dbeafe'}
+          highlight={light ? '#0f172a' : '#f2f7fc'}
+          intensity={light ? 0.55 : 0.65}
+        />
+      </div>
 
-      {/* ── Left Sidebar (248px) ── */}
+      {/* ── Left Sidebar ── */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 w-64 bg-white/95 backdrop-blur-md border-r border-slate-200/90 flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 shadow-sm',
-          mobileOpen ? 'translate-x-0 shadow-elevated' : '-translate-x-full'
+          'fixed inset-y-0 left-0 z-40 w-64 flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 backdrop-blur-xl border-r',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
+        style={{ background: 'var(--cmd-sidebar)', borderColor: 'var(--cmd-border)' }}
       >
         <div>
           {/* Brand Header */}
-          <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between bg-gradient-to-r from-white via-cyan-50/30 to-white">
-            <div
-              className="flex items-center gap-3 cursor-pointer group"
-              onClick={() => onTabChange('dashboard')}
-            >
-              <div className="relative">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-600 to-cyan-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20 shrink-0 group-hover:scale-105 transition-transform">
-                  <ShieldCheck className="w-5 h-5 text-cyan-100" />
-                </div>
-                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-cyan-400 ring-2 ring-white animate-pulse" />
-              </div>
-              <div>
-                <div className="text-sm font-bold tracking-tight text-slate-950 flex items-center gap-1.5">
-                  AEGIS-NTRO
-                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-cyan-100 text-cyan-800 font-bold border border-cyan-300/60">
-                    CYBER
-                  </span>
-                </div>
-                <div className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase flex items-center gap-1">
-                  Sovereign Security
-                </div>
-              </div>
+          <div
+            className="h-[72px] px-4 border-b flex items-center justify-between gap-2"
+            style={{ borderColor: 'var(--cmd-border)' }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {isDocsMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTabChange('dashboard');
+                    setMobileOpen(false);
+                  }}
+                  title="Back to Command Center"
+                  aria-label="Back to Command Center"
+                  className="p-1.5 rounded-md border transition-colors shrink-0 hover:opacity-100"
+                  style={{
+                    background: 'var(--cmd-sec-bg)',
+                    borderColor: 'var(--cmd-border)',
+                    color: 'var(--cmd-ink-strong)',
+                  }}
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="flex items-center gap-2.5 text-left group min-w-0"
+                onClick={() => onTabChange('landing')}
+                title="Back to AEGIS Landing Page"
+              >
+                <img
+                  src="/aegis-mark.png"
+                  alt="AEGIS"
+                  className="cmd-logo-invert w-9 h-9 object-contain shrink-0 transition-transform group-hover:scale-105"
+                />
+                <span
+                  className="text-base font-semibold tracking-[0.16em]"
+                  style={{ color: 'var(--cmd-ink-strong)' }}
+                >
+                  AEGIS
+                </span>
+              </button>
             </div>
 
             <button
               onClick={() => setMobileOpen(false)}
-              className="md:hidden p-1 text-slate-400 hover:text-slate-700"
+              className="md:hidden p-1 opacity-70 hover:opacity-100"
+              style={{ color: 'var(--cmd-ink-strong)' }}
               aria-label="Close Sidebar"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Navigation Items */}
+          {/* Workspace Navigation — switches cleanly between Main App and Dedicated Docs Section */}
           <div className="p-3 space-y-1">
-            <div className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-between">
-              <span>Navigation</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
-            </div>
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id || (item.id === 'reports' && activeTab === 'report_view');
-
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    onTabChange(item.id);
-                    setMobileOpen(false);
-                  }}
-                  className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wide transition-all text-left relative',
-                    isActive
-                      ? 'bg-gradient-to-r from-brand-50 to-cyan-50/70 text-slate-950 font-bold border-l-4 border-cyan-500 rounded-l-none shadow-sm'
-                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                  )}
+            {isDocsMode ? (
+              <>
+                <div
+                  className="px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] flex items-center justify-between"
+                  style={{ color: 'var(--cmd-subtle)' }}
                 >
-                  <Icon
-                    className={cn(
-                      'w-4 h-4 shrink-0 transition-colors',
-                      isActive ? 'text-cyan-600 stroke-[2.2]' : 'text-slate-400'
-                    )}
-                  />
-                  <span>{item.label}</span>
-                  {isActive && (
-                    <span className="ml-auto w-1.5 h-1.5 rounded-full bg-cyan-500 shadow-sm shadow-cyan-400" />
-                  )}
-                </button>
-              );
-            })}
+                  <span>Docs &amp; Reference</span>
+                  <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                </div>
+
+                {DOCS_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        onTabChange(item.id);
+                        setMobileOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[11px] font-semibold tracking-[0.06em] transition-all text-left border"
+                      style={{
+                        background: isActive ? 'var(--cmd-active-bg)' : 'transparent',
+                        color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-muted)',
+                        borderColor: isActive ? 'var(--cmd-border-strong)' : 'transparent',
+                      }}
+                    >
+                      <Icon
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-subtle)' }}
+                      />
+                      <span>{item.label}</span>
+                      {isActive && (
+                        <span
+                          className="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ background: 'var(--cmd-ink-strong)' }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </>
+            ) : (
+              <>
+                <div
+                  className="px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] flex items-center justify-between"
+                  style={{ color: 'var(--cmd-subtle)' }}
+                >
+                  <span>Navigation</span>
+                  <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                </div>
+
+                {MAIN_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id || (item.id === 'reports' && activeTab === 'report_view');
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        onTabChange(item.id);
+                        setMobileOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[11px] font-semibold tracking-[0.06em] transition-all text-left border"
+                      style={{
+                        background: isActive ? 'var(--cmd-active-bg)' : 'transparent',
+                        color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-muted)',
+                        borderColor: isActive ? 'var(--cmd-border-strong)' : 'transparent',
+                      }}
+                    >
+                      <Icon
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-subtle)' }}
+                      />
+                      <span>{item.label}</span>
+                      {isActive && (
+                        <span
+                          className="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ background: 'var(--cmd-ink-strong)' }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </>
+            )}
           </div>
         </div>
 
-        {/* Bottom Sidebar: System Telemetry & User */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/50 space-y-3">
-          <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-[11px] space-y-1.5 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 font-medium">
-              <span>System Mode</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Air-Gapped
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-slate-500 font-medium">
-              <span>Local AI Engine</span>
-              <span className="font-mono text-slate-800 font-bold text-[10px]">Mistral-7B Q4</span>
-            </div>
-            <div className="flex items-center justify-between text-slate-500 font-medium">
-              <span>Database Engine</span>
-              <span className="font-mono text-slate-800 font-bold text-[10px]">PostgreSQL 16</span>
-            </div>
-          </div>
+        {/* Bottom Sidebar: DOCS Switcher + Session */}
+        <div className="p-3 border-t space-y-3" style={{ borderColor: 'var(--cmd-border)' }}>
+          {!isDocsMode && (
+            <button
+              type="button"
+              onClick={() => {
+                onTabChange('blockchain');
+                setMobileOpen(false);
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border transition-all"
+              style={{
+                background: 'var(--cmd-card)',
+                borderColor: 'var(--cmd-border)',
+                color: 'var(--cmd-ink-strong)',
+              }}
+            >
+              <FileCode className="w-4 h-4 shrink-0" />
+              <span className="text-xs font-semibold tracking-[0.14em] uppercase">DOCS</span>
+            </button>
+          )}
 
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-xs">
+          <div
+            className="pt-2.5 border-t flex items-center justify-between"
+            style={{ borderColor: 'var(--cmd-border)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-7 h-7 rounded-full border flex items-center justify-center font-mono font-bold text-[10px]"
+                style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border-strong)', color: 'var(--cmd-ink-strong)' }}
+              >
                 AU
               </div>
               <div>
-                <div className="text-xs font-semibold text-slate-900 leading-tight">Auditor Session</div>
-                <div className="text-[10px] text-slate-500 font-mono">ID: 01-SOVEREIGN</div>
+                <div className="text-xs font-semibold leading-tight" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  Auditor Session
+                </div>
+                <div className="text-[10px] font-mono" style={{ color: 'var(--cmd-subtle)' }}>
+                  ID: 01-SOVEREIGN
+                </div>
               </div>
             </div>
 
             <button
               onClick={() => onTabChange('landing')}
-              title="Return to Product Overview"
-              className="p-1.5 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors"
+              title="Return to Opening Page"
+              className="p-1.5 rounded-md border transition-colors"
+              style={{ borderColor: 'var(--cmd-border)', color: 'var(--cmd-muted)', background: 'var(--cmd-sec-bg)' }}
               aria-label="Product Landing"
             >
-              <Home className="w-4 h-4" />
+              <Home className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </aside>
 
-      {/* ── Overlay for Mobile ── */}
+      {/* Mobile Overlay */}
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm md:hidden"
         />
       )}
 
-      {/* ── Main Fluid Container ── */}
-      <div className="flex-1 flex flex-col md:pl-64 min-w-0">
-        {/* Top Header (64px) */}
-        <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-3">
+      {/* ── Main Container ── */}
+      <div className="flex-1 flex flex-col md:pl-64 min-w-0 relative z-10">
+        {/* Top Header */}
+        <header
+          className="sticky top-0 z-20 h-[76px] backdrop-blur-xl border-b px-4 sm:px-6 flex items-center justify-between"
+          style={{ background: 'var(--cmd-header)', borderColor: 'var(--cmd-border)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
-              className="md:hidden p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50"
+              className="md:hidden p-2 rounded-md border"
+              style={{ borderColor: 'var(--cmd-border)', color: 'var(--cmd-ink-strong)' }}
               aria-label="Open Sidebar"
             >
               <Menu className="w-4 h-4" />
             </button>
 
-            <div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-                <span>AEGIS-NTRO</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
-                <span className="text-cyan-700 font-semibold">{activeItem.label}</span>
+            <div className="min-w-0">
+              <div
+                className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.12em]"
+                style={{ color: 'var(--cmd-subtle)' }}
+              >
+                <span>AEGIS</span>
+                <ChevronRight className="w-3 h-3 opacity-60" />
+                <span style={{ color: 'var(--cmd-ink)' }}>{activeItem.label}</span>
               </div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-950 tracking-tight leading-tight flex items-center gap-2">
+              <h1
+                className="cmd-serif text-xl sm:text-2xl leading-tight truncate"
+                style={{ color: 'var(--cmd-ink-strong)' }}
+              >
                 {activeItem.title}
               </h1>
             </div>
           </div>
 
-          {/* Compact Telemetry Status Indicators & Quick Actions */}
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => onTabChange('blockchain')}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border shadow-2xs',
-                activeTab === 'blockchain'
-                  ? 'bg-cyan-50 border-cyan-300 text-cyan-900 font-bold'
-                  : 'bg-white border-slate-200 text-slate-700 hover:text-cyan-700 hover:border-cyan-300'
-              )}
-              title="Inspect Cryptographic Evidence Ledger"
+              className="hidden sm:inline-flex cmd-btn-secondary px-3 py-1.5 text-xs font-medium"
             >
-              <Blocks className="w-3.5 h-3.5 text-cyan-600" />
+              <Blocks className="w-3.5 h-3.5" />
               <span>Evidence</span>
             </button>
 
             <button
               onClick={() => onTabChange('documentation')}
-              className={cn(
-                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border shadow-2xs',
-                activeTab === 'documentation'
-                  ? 'bg-cyan-50 border-cyan-300 text-cyan-900 font-bold'
-                  : 'bg-white border-slate-200 text-slate-700 hover:text-cyan-700 hover:border-cyan-300'
-              )}
-              title="System Technical Documentation & OpenAPI"
+              className="hidden sm:inline-flex cmd-btn-secondary px-3 py-1.5 text-xs font-medium"
             >
-              <FileCode className="w-3.5 h-3.5 text-cyan-600" />
+              <FileCode className="w-3.5 h-3.5" />
               <span>Docs</span>
             </button>
 
-            <div className="w-px h-5 bg-slate-200 mx-1" />
-
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-50/90 border border-cyan-200 text-[11px] font-semibold text-cyan-900 shadow-sm">
-              <Radio className="w-3.5 h-3.5 text-cyan-600 animate-pulse" />
-              <span>CYBER SHIELD</span>
-              <span className="font-bold text-cyan-700 font-mono">ACTIVE</span>
-            </div>
-
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-700 shadow-xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="hidden lg:inline-flex cmd-pill items-center gap-1.5 px-3 py-1 text-[10.5px] font-mono">
+              <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span>AIR-GAP</span>
-              <span className="font-bold text-emerald-700">ONLINE</span>
+              <span className={light ? 'text-emerald-700 font-bold' : 'text-emerald-300 font-bold'}>ONLINE</span>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-700 shadow-xs">
-              <Database className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="hidden lg:inline-flex cmd-pill items-center gap-1.5 px-3 py-1 text-[10.5px] font-mono">
+              <Database className="w-3 h-3" />
               <span>API</span>
-              <span className={cn('font-bold', healthStatus === 'online' ? 'text-emerald-700' : 'text-amber-700')}>
+              <span
+                className={cn(
+                  'font-bold',
+                  healthStatus === 'online'
+                    ? (light ? 'text-emerald-700' : 'text-emerald-300')
+                    : (light ? 'text-amber-700' : 'text-amber-300')
+                )}
+              >
                 {healthStatus.toUpperCase()}
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setLight(v => !v)}
+              className="cmd-btn-secondary w-9 h-9 p-0"
+              aria-label={light ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={light ? 'Dark Mode' : 'Light Mode'}
+            >
+              {light ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
           </div>
         </header>
 
-        {/* Page Content Body */}
+        {/* Page Content */}
         <main className="relative z-10 flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {children}
         </main>

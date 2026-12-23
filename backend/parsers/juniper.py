@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 from typing import Any
+
+from backend.models.cpg import CryptoProfile, NormalizedDevice, is_weak_crypto_tuple
 from backend.parsers.base import (
     BaseConfigParser,
     CanonicalAAA,
@@ -58,15 +60,17 @@ class JuniperParser(BaseConfigParser):
             snmp_m = re.search(r"set\s+snmp\s+community\s+([^\s]+)", trimmed, re.I)
             if snmp_m:
                 comm = snmp_m.group(1)
-                if comm.lower() in ["public", "private"]:
+                if comm.lower() in ["public", "private", "[redacted_secret]"]:
+                    sev = "CRITICAL" if comm.lower() in ["public", "private"] else "HIGH"
+                    label = comm.upper() if comm.lower() in ["public", "private"] else "V1_V2C"
                     security_rules.append(
                         CanonicalRule(
-                            rule_id=f"JUNIPER-SNMP-{comm.upper()}",
+                            rule_id=f"JUNIPER-SNMP-{label}",
                             rule_type="snmp",
                             action="permit",
-                            severity_hint="CRITICAL",
+                            severity_hint=sev,
                             raw_text=trimmed,
-                            context=f"Insecure SNMP community '{comm}' in JunOS — violates NIST IA-5 and SC-8",
+                            context=f"Insecure SNMPv1/v2c community '{comm}' in JunOS — violates NIST IA-5 and SC-8",
                         )
                     )
 
@@ -167,6 +171,35 @@ class JuniperParser(BaseConfigParser):
             aaa=aaa,
             zones=sorted(list(zones)),
         )
+
+    def _to_cpg(self, clean_config: str, secrets_redacted_count: int = 0) -> NormalizedDevice:
+        device = super()._to_cpg(clean_config, secrets_redacted_count)
+        crypto = list(device.crypto_profiles)
+        syslog: list[str] = list(device.syslog_servers)
+
+        for line in clean_config.splitlines():
+            s = line.strip()
+            if m := re.search(r"set system syslog host\s+(\S+)", s, re.I):
+                syslog.append(m.group(1))
+                device.logging_configured = True
+            elif re.search(r"set security ike proposal\b", s, re.I):
+                dh = 2 if "group2" in s.lower() else (5 if "group5" in s.lower() else (1 if "group1" in s.lower() else None))
+                cip = "3des" if "3des" in s.lower() else ""
+                hsh = "sha1" if "sha1" in s.lower() else ("md5" if "md5" in s.lower() else "")
+                weak, reasons = is_weak_crypto_tuple("IKE", "1", cip, hsh, dh)
+                if weak:
+                    crypto.append(CryptoProfile(protocol="IKE", version="1", cipher=cip, hash=hsh, dh_group=dh, is_weak=True, weakness_reasons=reasons, raw_snippet=s))
+            elif re.search(r"set system services ssh protocol-version v1\b", s, re.I):
+                weak, reasons = is_weak_crypto_tuple("SSH", version="1")
+                crypto.append(CryptoProfile(protocol="SSH", version="1", is_weak=weak, weakness_reasons=reasons, raw_snippet=s))
+
+        if any(m.service == "snmp" and m.is_cleartext for m in device.management_services):
+            weak, reasons = is_weak_crypto_tuple("SNMP", version="2c")
+            crypto.append(CryptoProfile(protocol="SNMP", version="2c", is_weak=weak, weakness_reasons=reasons))
+
+        device.syslog_servers = syslog
+        device.crypto_profiles = crypto
+        return device
 
 
 juniper_parser = JuniperParser()

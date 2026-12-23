@@ -8,6 +8,14 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from backend.models.cpg import (
+    CryptoProfile,
+    ManagementService,
+    NormalizedDevice,
+    NormalizedRule,
+    is_weak_crypto_tuple,
+    normalize_cidr_token,
+)
 from backend.parsers.base import (
     BaseConfigParser,
     CanonicalAAA,
@@ -96,15 +104,17 @@ class CiscoIOSParser(BaseConfigParser):
             if snmp_m:
                 comm = snmp_m.group(1)
                 snmp_communities.append(comm)
-                if comm.lower() in ["public", "private"]:
+                if comm.lower() in ["public", "private", "[redacted_secret]"]:
+                    sev = "CRITICAL" if comm.lower() in ["public", "private"] else "HIGH"
+                    label = comm.upper() if comm.lower() in ["public", "private"] else "V1_V2C"
                     security_rules.append(
                         CanonicalRule(
-                            rule_id=f"CISCO-SNMP-{comm.upper()}",
+                            rule_id=f"CISCO-SNMP-{label}",
                             rule_type="snmp",
                             action="permit",
-                            severity_hint="CRITICAL",
+                            severity_hint=sev,
                             raw_text=s,
-                            context=f"Default/insecure SNMP community string '{comm}' detected — violates NIST IA-5, SC-8 and CIS 2.4.2",
+                            context=f"Insecure SNMPv1/v2c community string '{comm}' detected — migrate to SNMPv3 priv (NIST IA-5, SC-8, CIS 2.4.2)",
                         )
                     )
 
@@ -215,6 +225,119 @@ class CiscoIOSParser(BaseConfigParser):
             snmp_communities=snmp_communities,
             metadata={"total_lines": len(lines)},
         )
+
+    def _to_cpg(self, clean_config: str, secrets_redacted_count: int = 0) -> NormalizedDevice:
+        device = super()._to_cpg(clean_config, secrets_redacted_count)
+        crypto_profiles = list(device.crypto_profiles)
+        mgmt_services = list(device.management_services)
+        seen_mgmt = {m.service for m in mgmt_services}
+
+        # Parse IKE/SSH/HTTP/SNMP/ACL lines directly from scrubbed config for complete CPG fidelity
+        ike_enc, ike_hash, ike_dh = "", "", None
+        in_isakmp = False
+        parsed_rules: list[NormalizedRule] = []
+        rule_order = 1
+
+        for line in clean_config.splitlines():
+            s = line.strip()
+            if not s or s.startswith("!"):
+                in_isakmp = False
+                continue
+
+            if re.match(r"crypto isakmp policy\b", s, re.I):
+                in_isakmp = True
+                ike_enc, ike_hash, ike_dh = "", "", None
+                continue
+            if in_isakmp:
+                if re.match(r"^(?:encr(?:yption)?|hash|authentication|group|lifetime)\b", s, re.I):
+                    if m := re.search(r"\bencr(?:yption)?\s+(\S+)", s, re.I):
+                        ike_enc = m.group(1)
+                    elif m := re.search(r"\bhash\s+(\S+)", s, re.I):
+                        ike_hash = m.group(1)
+                    elif m := re.search(r"\bgroup\s+(\d+)", s, re.I):
+                        ike_dh = int(m.group(1))
+                    continue
+                else:
+                    weak, reasons = is_weak_crypto_tuple("IKE", "1", ike_enc, ike_hash, ike_dh)
+                    crypto_profiles.append(
+                        CryptoProfile(
+                            protocol="IKE",
+                            version="1",
+                            cipher=ike_enc,
+                            hash=ike_hash,
+                            dh_group=ike_dh,
+                            is_weak=weak,
+                            weakness_reasons=reasons,
+                            raw_snippet=f"crypto isakmp policy encr={ike_enc} hash={ike_hash} group={ike_dh}",
+                        )
+                    )
+                    in_isakmp = False
+
+            if re.search(r"\bip ssh version\s+1(\.\d+)?\b", s, re.I):
+                weak, reasons = is_weak_crypto_tuple("SSH", version="1")
+                crypto_profiles.append(CryptoProfile(protocol="SSH", version="1", is_weak=weak, weakness_reasons=reasons, raw_snippet=s))
+            elif re.search(r"\bip http server\b", s, re.I) and not s.lower().startswith("no "):
+                if "http" not in seen_mgmt:
+                    mgmt_services.append(ManagementService(service="http", enabled=True, port=80, is_cleartext=True, raw_snippet=s))
+                    seen_mgmt.add("http")
+            elif re.search(r"\btransport input\b.*\btelnet\b", s, re.I):
+                if "telnet" not in seen_mgmt:
+                    mgmt_services.append(ManagementService(service="telnet", enabled=True, port=23, is_cleartext=True, raw_snippet=s))
+                    seen_mgmt.add("telnet")
+
+            # Normalize numbered/named ACL entries with exact CIDRs and action
+            _addr_pat = r"(?:any4?|host\s+\S+|\d+\.\d+\.\d+\.\d+(?:\s+\d+\.\d+\.\d+\.\d+)?|object-group\s+\S+|\S+)"
+            if m := re.match(
+                rf"^(?:access-list\s+(\S+)\s+(?:extended\s+)?)?(permit|deny)\s+(\S+)\s+({_addr_pat})\s+({_addr_pat})(.*)$",
+                s,
+                re.I,
+            ):
+                acl_id, act, proto, src_tok, dst_tok, tail = m.groups()
+                src_parts = src_tok.split()
+                dst_parts = dst_tok.split()
+                src_cidr = normalize_cidr_token(src_parts[1] if src_parts[0].lower() == "host" and len(src_parts) > 1 else src_parts[0], src_parts[1] if len(src_parts) > 1 and src_parts[0].lower() != "host" else None)
+                dst_cidr = normalize_cidr_token(dst_parts[1] if dst_parts[0].lower() == "host" and len(dst_parts) > 1 else dst_parts[0], dst_parts[1] if len(dst_parts) > 1 and dst_parts[0].lower() != "host" else None)
+                ports = re.findall(r"\b(?:eq|gt|lt|range)\s+(\S+)", tail, re.I)
+                parsed_rules.append(
+                    NormalizedRule(
+                        rule_id=f"CISCO-ACL-{acl_id or 'NAMED'}-{rule_order}",
+                        rule_order=rule_order,
+                        name=acl_id or f"acl-{rule_order}",
+                        src_cidrs=[src_cidr],
+                        dst_cidrs=[dst_cidr],
+                        services=[proto.lower()],
+                        ports=ports,
+                        action="ALLOW" if act.lower() == "permit" else "DENY",
+                        logging_enabled=bool(re.search(r"\blog(?:-input)?\b", s, re.I)),
+                        raw_redacted_snippet=s,
+                    )
+                )
+                rule_order += 1
+
+        if in_isakmp:
+            weak, reasons = is_weak_crypto_tuple("IKE", "1", ike_enc, ike_hash, ike_dh)
+            crypto_profiles.append(
+                CryptoProfile(
+                    protocol="IKE",
+                    version="1",
+                    cipher=ike_enc,
+                    hash=ike_hash,
+                    dh_group=ike_dh,
+                    is_weak=weak,
+                    weakness_reasons=reasons,
+                    raw_snippet=f"crypto isakmp policy encr={ike_enc} hash={ike_hash} group={ike_dh}",
+                )
+            )
+
+        if any(m.service == "snmp" and m.is_cleartext for m in mgmt_services):
+            weak, reasons = is_weak_crypto_tuple("SNMP", version="2c")
+            crypto_profiles.append(CryptoProfile(protocol="SNMP", version="2c", is_weak=weak, weakness_reasons=reasons))
+
+        device.management_services = mgmt_services
+        device.crypto_profiles = crypto_profiles
+        if parsed_rules:
+            device.rules = parsed_rules
+        return device
 
 
 # Global singleton and helper function for backward compatibility

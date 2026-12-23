@@ -57,6 +57,7 @@ data/ingested_corpus.jsonl
 *.swo
 *~
 .agents/
+AGENTS.md
 
 # Operating System Files
 .DS_Store
@@ -88,5 +89,6 @@ package-lock.json
 # Temp & Scratch Files
 *.tmp
 *.temp
+*.exe
 scratch/
 documents/*

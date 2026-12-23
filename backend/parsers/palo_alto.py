@@ -7,6 +7,13 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from typing import Any
+
+from backend.models.cpg import (
+    CryptoProfile,
+    ManagementService,
+    NormalizedDevice,
+    is_weak_crypto_tuple,
+)
 from backend.parsers.base import BaseConfigParser, CanonicalRule, ParsedConfig
 
 
@@ -145,6 +152,33 @@ class PaloAltoParser(BaseConfigParser):
             security_rules=security_rules,
             zones=list(zones),
         )
+
+    def _to_cpg(self, clean_config: str, secrets_redacted_count: int = 0) -> NormalizedDevice:
+        device = super()._to_cpg(clean_config, secrets_redacted_count)
+        mgmt = list(device.management_services)
+        crypto = list(device.crypto_profiles)
+        low = clean_config.lower()
+
+        if "<disable-telnet>no</disable-telnet>" in low or "service telnet" in low:
+            mgmt.append(ManagementService(service="telnet", enabled=True, port=23, is_cleartext=True, raw_snippet="PAN-OS telnet enabled"))
+        if "<disable-http>no</disable-http>" in low or "service http" in low:
+            mgmt.append(ManagementService(service="http", enabled=True, port=80, is_cleartext=True, raw_snippet="PAN-OS http enabled"))
+        if "<syslog>" in low or "syslog-server" in low:
+            device.logging_configured = True
+        if "<authentication-profile>" in low or "radius" in low or "tacplus" in low:
+            device.aaa_configured = True
+        if "tlsv1.0" in low or "tlsv1.1" in low or "sslv3" in low or "<min-version>tls1-0</min-version>" in low:
+            weak, reasons = is_weak_crypto_tuple("TLS", version="1.0")
+            crypto.append(CryptoProfile(protocol="TLS", version="1.0", is_weak=weak, weakness_reasons=reasons))
+        if "group2" in low or "group1" in low or "3des" in low:
+            dh = 2 if "group2" in low else (1 if "group1" in low else None)
+            cip = "3des" if "3des" in low else ""
+            weak, reasons = is_weak_crypto_tuple("IKE", "1", cip, "", dh)
+            crypto.append(CryptoProfile(protocol="IKE", version="1", cipher=cip, dh_group=dh, is_weak=weak, weakness_reasons=reasons))
+
+        device.management_services = mgmt
+        device.crypto_profiles = crypto
+        return device
 
 
 palo_alto_parser = PaloAltoParser()

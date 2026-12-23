@@ -13,12 +13,13 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.config import get_settings
 from backend.models.framework import FrameworkControl
 from backend.services.embedding_service import embed_text, embed_texts
+from backend.utils.validators import sanitize_input
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -86,12 +87,11 @@ class RAGService:
         framework: str | None,
         top_k: int,
     ) -> list[FrameworkControl]:
-        vec_str = "[" + ",".join(f"{v:.6f}" for v in query_vec) + "]"
+        distance_expr = FrameworkControl.embedding.cosine_distance(query_vec)
         stmt = (
             select(FrameworkControl)
-            .order_by(
-                text(f"embedding <=> '{vec_str}'::vector")
-            )
+            .where(FrameworkControl.embedding.is_not(None))
+            .order_by(distance_expr)
             .limit(top_k)
         )
         if framework:
@@ -110,30 +110,26 @@ class RAGService:
         framework: str | None,
         top_k: int,
     ) -> list[FrameworkControl]:
-        # tsvector rank search using PostgreSQL ts_rank_cd
-        ts_query = " & ".join(query.split()[:8])  # simple AND query
+        clean_query = sanitize_input(query)
+        if not clean_query:
+            return []
+
+        # Safe parameterized full-text query (immune to tsquery syntax/operator injection)
+        ts_expr = func.plainto_tsquery("english", clean_query)
         stmt = (
             select(FrameworkControl)
-            .where(
-                FrameworkControl.tsv.op("@@")(func.to_tsquery("english", ts_query))
-            )
-            .order_by(
-                func.ts_rank_cd(FrameworkControl.tsv, func.to_tsquery("english", ts_query)).desc()
-            )
+            .where(FrameworkControl.tsv.op("@@")(ts_expr))
+            .order_by(func.ts_rank_cd(FrameworkControl.tsv, ts_expr).desc())
             .limit(top_k)
         )
         if framework:
             stmt = stmt.where(FrameworkControl.framework == framework)
 
-        try:
-            result = await db.execute(stmt)
-            rows = result.scalars().all()
-            for r in rows:
-                r.score = 0.8
-            return list(rows)
-        except Exception as e:
-            logger.debug("Sparse search fallback", extra={"error": str(e)})
-            return []
+        result = await db.execute(stmt)
+        rows = result.scalars().all()
+        for r in rows:
+            r.score = 0.8
+        return list(rows)
 
     def _rrf_fusion(
         self,
@@ -253,7 +249,8 @@ class RAGService:
         await db.flush()
 
         # Update tsvectors
-        await db.execute(text("""
+        from sqlalchemy import text as sa_text
+        await db.execute(sa_text("""
             UPDATE framework_controls
             SET tsv = setweight(to_tsvector('english', COALESCE(title, '')), 'A')
                    || setweight(to_tsvector('english', COALESCE(description, '')), 'B')

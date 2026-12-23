@@ -18,9 +18,12 @@ from backend.models.audit import AuditFinding, AuditJob
 from backend.models.device import DeviceConfig
 from backend.schemas.audit import AuditCreateResponse
 from backend.services.blockchain_service import blockchain_service
+from backend.services.citation_verifier import citation_verifier
 from backend.services.llm_service import llm_service
 from backend.services.parser_service import parser_service
 from backend.services.rag_service import rag_service
+from backend.services.symbolic_engine import symbolic_engine
+from backend.utils.validators import sanitize_untrusted_config, secret_scrubber
 
 logger = logging.getLogger("aegis.audit.service")
 
@@ -53,15 +56,19 @@ class AuditService:
         await db.flush()
 
         try:
-            # ── 1. Multi-Vendor Canonical AST Parsing ────────────────────────
-            parsed_config = parser_service.parse_config(device.vendor, device.raw_config)
+            # ── 1. Multi-Vendor CPG + Canonical AST Parsing ───────────────────
+            safe_raw_config = sanitize_untrusted_config(device.raw_config)
+            cpg_device = parser_service.parse_cpg(device.vendor, safe_raw_config)
+            symbolic_findings = symbolic_engine.evaluate(cpg_device)
+            parsed_config = parser_service.parse_config(device.vendor, safe_raw_config)
             parsed_rules = parser_service.extract_rules(device.vendor, parsed_config)
             logger.info(
-                "Device config parsed into Canonical AST",
+                "Device config parsed into CPG & evaluated symbolically",
                 extra={
                     "vendor": device.vendor,
-                    "hostname": parsed_config.hostname,
+                    "hostname": cpg_device.hostname,
                     "rules_extracted": len(parsed_rules),
+                    "symbolic_findings": len(symbolic_findings),
                 },
             )
 
@@ -86,28 +93,101 @@ class AuditService:
                     seen.add(key)
                     unique_controls.append(c)
 
-            # ── 3. Sovereign LLM Reasoning & Finding Generation ──────────────
-            raw_findings = await llm_service.generate_audit_findings(
+            retrieved_chunks = [
+                {
+                    "chunk_id": str(c.id),
+                    "control_id": c.control_id,
+                    "framework": c.framework,
+                    "title": c.title,
+                    "description": c.description,
+                    "full_text": c.full_text,
+                }
+                for c in unique_controls
+            ]
+
+            # ── 3. Sovereign LLM Reasoning + Citation Verification ────────────
+            llm_raw_findings = await llm_service.generate_audit_findings(
                 device_rules=parsed_rules,
                 retrieved_controls=unique_controls,
                 vendor=device.vendor,
                 frameworks=frameworks,
             )
 
+            # Enforce Citation-or-Silence on LLM outputs
+            normalized_llm_inputs = [
+                {
+                    **item,
+                    "description": item.get("finding_description", ""),
+                    "source": "llm",
+                }
+                for item in llm_raw_findings
+            ]
+            verified_llm_findings = citation_verifier.verify_findings(
+                normalized_llm_inputs,
+                retrieved_chunks=retrieved_chunks,
+                drop_unverified=False,
+            )
+
+            # Convert deterministic symbolic findings into unified AuditFinding dicts
+            combined_findings: list[dict[str, Any]] = []
+            seen_sym_keys: set[tuple[str, str]] = set()
+            for sf in symbolic_findings:
+                seen_sym_keys.add((sf.control_id.upper(), sf.title.lower()))
+                combined_findings.append(
+                    {
+                        "control_id": sf.control_id,
+                        "framework": sf.framework,
+                        "severity": sf.severity,
+                        "finding_title": sf.title,
+                        "finding_description": sf.description,
+                        "device_rule_reference": sf.config_excerpt,
+                        "remediation": sf.remediation_steps,
+                        "remediation_steps": sf.remediation_steps.splitlines(),
+                        "verification_command": sf.pre_check,
+                        "rollback_steps": sf.rollback.splitlines(),
+                        "citation_source": sf.framework,
+                        "citation_section": f"DETERMINISTIC_VERIFIED ({', '.join(sf.crosswalk_ids[:3])})",
+                        "confidence_score": 1.0,
+                    }
+                )
+
+            for vf in verified_llm_findings:
+                key = (str(vf.get("control_id", "")).upper(), str(vf.get("finding_title", "")).lower())
+                if key in seen_sym_keys:
+                    continue
+                status_tag = vf.get("verification_status", "UNVERIFIED_ABSTAIN")
+                title = str(vf.get("finding_title", ""))
+                if status_tag == "UNVERIFIED_ABSTAIN":
+                    title = f"[UNVERIFIED_ABSTAIN] {title}"
+                vf["finding_title"] = title
+                vf["confidence_score"] = float(vf.get("confidence", 0.0))
+                if not vf.get("citation_section"):
+                    vf["citation_section"] = status_tag
+                combined_findings.append(vf)
+
             # ── 4. Generate Vendor-Specific Remediation & Persist Findings ────
             findings_objs: list[AuditFinding] = []
-            for f in raw_findings:
+            for f in combined_findings:
                 sev = str(f.get("severity", "MEDIUM")).upper()[:16]
                 ctrl_id = str(f.get("control_id", ""))[:64]
-                rule_ref = str(f.get("device_rule_reference", "")) if f.get("device_rule_reference") else ""
+                rule_ref = secret_scrubber.scrub_text(
+                    str(f.get("device_rule_reference", ""))
+                ) if f.get("device_rule_reference") else ""
 
-                # Construct structured remediation playbook for vendor
-                rem_steps, verif_cmd, rollback_steps, risk_lvl, est_mins = self._build_remediation_playbook(
-                    vendor=device.vendor,
-                    control_id=ctrl_id,
-                    rule_ref=rule_ref,
-                    raw_remediation=str(f.get("remediation", "")),
-                )
+                # Preserve deterministic pre_check/rollback when present; otherwise build vendor playbook
+                if f.get("remediation_steps") and f.get("verification_command") and f.get("rollback_steps"):
+                    rem_steps = list(f["remediation_steps"])
+                    verif_cmd = str(f["verification_command"])
+                    rollback_steps = list(f["rollback_steps"])
+                    risk_lvl = "LOW" if sev in {"MEDIUM", "LOW"} else "MEDIUM"
+                    est_mins = 10
+                else:
+                    rem_steps, verif_cmd, rollback_steps, risk_lvl, est_mins = self._build_remediation_playbook(
+                        vendor=device.vendor,
+                        control_id=ctrl_id,
+                        rule_ref=rule_ref,
+                        raw_remediation=str(f.get("remediation", "")),
+                    )
 
                 finding = AuditFinding(
                     audit_job_id=job.id,

@@ -1,0 +1,88 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: aegis-airgap-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-aegis_ntro}
+    volumes:
+      - aegis_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis} -d ${POSTGRES_DB:-aegis_ntro}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aegis_airgap_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: aegis-airgap-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - aegis_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - aegis_airgap_net
+
+  aegis-backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: aegis-airgap-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET (>=32 chars) must be set in .env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      AEGIS_ED25519_PRIVATE_KEY_PATH: ${AEGIS_ED25519_PRIVATE_KEY_PATH:-/run/secrets/aegis_ed25519.pem}
+      AEGIS_ENABLE_DEMO_SEED: ${AEGIS_ENABLE_DEMO_SEED:-false}
+      MOCK_LLM: ${MOCK_LLM:-false}
+      USE_CLOUDFLARE_AI: "false"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${AEGIS_HOST_KEY_DIR:-./secrets}:/run/secrets:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - aegis_airgap_net
+
+  # Optional fully offline local LLM inference profile:
+  #   docker compose -f docker-compose.airgap.yml --profile local-llm up -d
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: aegis-airgap-ollama
+  #   profiles: ["local-llm"]
+  #   restart: unless-stopped
+  #   volumes:
+  #     - aegis_ollama_models:/root/.ollama
+  #   networks:
+  #     - aegis_airgap_net
+
+volumes:
+  aegis_pg_data:
+  aegis_redis_data:
+  # aegis_ollama_models:
+
+networks:
+  aegis_airgap_net:
+    driver: bridge
+

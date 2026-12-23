@@ -8,8 +8,10 @@ from backend.models.base import Base
 # Import all models so metadata is populated before create_all
 from backend.models.device import DeviceConfig  # noqa: F401
 from backend.models.audit import AuditJob, AuditFinding  # noqa: F401
+from backend.models.audit_log import AuditTrailEntry  # noqa: F401
 from backend.models.framework import FrameworkControl  # noqa: F401
 from backend.models.blockchain import BlockchainBlock  # noqa: F401
+from backend.models.user import User  # noqa: F401
 
 settings = get_settings()
 

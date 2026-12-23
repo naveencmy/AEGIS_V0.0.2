@@ -69,21 +69,14 @@ async def search_frameworks(
         stmt = stmt.where(FrameworkControl.framework == framework)
 
     if q and q.strip():
-        # Full-text search via tsvector if available, fall back to ILIKE
-        try:
-            ts_q = " & ".join(q.strip().split()[:8])
-            stmt = stmt.where(
-                FrameworkControl.tsv.op("@@")(func.to_tsquery("english", ts_q))
-            ).order_by(
-                func.ts_rank_cd(
-                    FrameworkControl.tsv, func.to_tsquery("english", ts_q)
-                ).desc()
-            )
-        except Exception:
-            stmt = stmt.where(
-                FrameworkControl.title.ilike(f"%{q}%") |
-                FrameworkControl.description.ilike(f"%{q}%")
-            )
+        # Safe full-text search via parameterized plainto_tsquery
+        clean_q = q.strip()
+        ts_expr = func.plainto_tsquery("english", clean_q)
+        stmt = stmt.where(
+            FrameworkControl.tsv.op("@@")(ts_expr)
+        ).order_by(
+            func.ts_rank_cd(FrameworkControl.tsv, ts_expr).desc()
+        )
     else:
         stmt = stmt.order_by(FrameworkControl.framework, FrameworkControl.control_id)
 
@@ -116,57 +109,4 @@ async def search_frameworks(
         page      = page,
         page_size = page_size,
     )
-
-
-# Additional router for /compliance prefix
-compliance_router = APIRouter(prefix="/compliance", tags=["Compliance"])
-
-
-@compliance_router.post("/query")
-async def compliance_rag_query(
-    request: dict,
-    db: AsyncSession = Depends(get_db),
-):
-    """Direct Hybrid RAG query over sovereign compliance standards with prompt injection guards."""
-    from backend.services.rag_service import rag_service
-    from backend.utils.validators import check_prompt_injection, sanitize_input
-
-    raw_query = request.get("query", "")
-    check_prompt_injection(raw_query)
-    clean_query = sanitize_input(raw_query)
-    framework = request.get("framework")
-    top_k = int(request.get("top_k", 5))
-
-    import inspect
-
-    res_or_coro = rag_service.hybrid_search(
-        db=db,
-        query=clean_query,
-        framework=framework,
-        top_k=top_k,
-    )
-    results = await res_or_coro if inspect.isawaitable(res_or_coro) else res_or_coro
-
-
-    sources = [
-        {
-            "control_id": r.control_id,
-            "framework": r.framework,
-            "title": r.title,
-            "description": r.description,
-            "guidance": r.guidance,
-            "source_url": r.source_url,
-            "source_page": r.source_page,
-            "score": getattr(r, "score", 0.95),
-        }
-        for r in results
-    ]
-
-    context_str = "\n".join([f"[{s['control_id']}] {s['title']}: {s['description']}" for s in sources])
-    answer = f"According to sovereign standards, the requirements are: {context_str}" if sources else "No matching sovereign compliance controls found."
-
-    return {
-        "answer": answer,
-        "sources": sources,
-    }
 

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 from typing import Any
+
+from backend.models.cpg import CryptoProfile, NormalizedDevice, is_weak_crypto_tuple
 from backend.parsers.base import (
     BaseConfigParser,
     CanonicalAAA,
@@ -135,6 +137,33 @@ class FortinetParser(BaseConfigParser):
             aaa=aaa,
             zones=sorted(list(zones)),
         )
+
+    def _to_cpg(self, clean_config: str, secrets_redacted_count: int = 0) -> NormalizedDevice:
+        device = super()._to_cpg(clean_config, secrets_redacted_count)
+        low = clean_config.lower()
+        crypto = list(device.crypto_profiles)
+
+        if "config log syslogd" in low and "set status enable" in low:
+            device.logging_configured = True
+        if "config user radius" in low or "config user tacacs+" in low:
+            device.aaa_configured = True
+        if m := re.search(r"set dhgrp\s+([0-9\s]+)", low):
+            for tok in m.group(1).split():
+                if tok.isdigit() and int(tok) in {1, 2, 5}:
+                    weak, reasons = is_weak_crypto_tuple("IKE", "1", dh_group=int(tok))
+                    crypto.append(CryptoProfile(protocol="IKE", version="1", dh_group=int(tok), is_weak=weak, weakness_reasons=reasons, raw_snippet=m.group(0)))
+        if "3des" in low or "md5" in low or "sha1" in low:
+            cip = "3des" if "3des" in low else ""
+            hsh = "md5" if "md5" in low else ("sha1" if "sha1" in low else "")
+            weak, reasons = is_weak_crypto_tuple("IKE", "1", cip, hsh)
+            if weak:
+                crypto.append(CryptoProfile(protocol="IKE", version="1", cipher=cip, hash=hsh, is_weak=True, weakness_reasons=reasons))
+        if "ssl-min-proto-ver tls1-0" in low or "ssl-min-proto-ver tls1-1" in low:
+            weak, reasons = is_weak_crypto_tuple("TLS", version="1.0")
+            crypto.append(CryptoProfile(protocol="TLS", version="1.0", is_weak=weak, weakness_reasons=reasons))
+
+        device.crypto_profiles = crypto
+        return device
 
     def _add_forti_policy(self, rules: list[CanonicalRule], policy: dict[str, Any]) -> None:
         src_any = any(s.lower() == "all" for s in policy.get("srcaddr", []))

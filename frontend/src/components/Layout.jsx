@@ -46,6 +46,10 @@ export function Layout({ activeTab, onTabChange, children }) {
   const isDocsMode = DOCS_NAV_ITEMS.some((d) => d.id === activeTab);
 
   useEffect(() => {
+    document.documentElement.classList.toggle('dark', !light);
+  }, [light]);
+
+  useEffect(() => {
     endpoints
       .health()
       .then((res) => {
@@ -57,7 +61,7 @@ export function Layout({ activeTab, onTabChange, children }) {
   const activeItem = NAV_ITEMS.find((n) => n.id === activeTab) || NAV_ITEMS[0];
 
   return (
-    <div className={cn('cmd-shell min-h-screen flex relative overflow-x-clip', light && 'is-light')}>
+    <div className={cn('cmd-shell min-h-screen flex relative overflow-x-clip', light ? 'is-light' : 'dark')}>
       {/* ── Roaming ASCII + / Packet / Sentinel Background (NO center shield) ── */}
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <AsciiSentinel

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sanitized Palo Alto PAN-OS Perimeter Firewall Golden Fixture -->
+<config version="10.2.0">
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig>
+        <system>
+          <hostname>PA-PERIMETER-FW01</hostname>
+          <service>
+            <disable-telnet>no</disable-telnet>
+            <disable-http>yes</disable-http>
+          </service>
+        </system>
+      </deviceconfig>
+      <vsys>
+        <entry name="vsys1">
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="Emergency-Allow-Any">
+                  <from><member>untrust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>allow</action>
+                  <log-end>no</log-end>
+                </entry>
+                <entry name="Block-Internal-RDP">
+                  <from><member>untrust</member></from>
+                  <to><member>trust</member></to>
+                  <source><member>198.51.100.0/24</member></source>
+                  <destination><member>10.20.30.0/24</member></destination>
+                  <application><member>ms-rdp</member></application>
+                  <action>deny</action>
+                </entry>
+              </rules>
+            </security>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>
+

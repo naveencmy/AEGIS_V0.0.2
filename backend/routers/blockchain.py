@@ -11,12 +11,14 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.security import require_role
 from backend.dependencies import get_db, limiter
 from backend.schemas.audit import (
     BlockchainBlockResponse,
     BlockchainVerifyResponse,
     ChainVerifyResponse,
 )
+from backend.services.audit_logger import audit_logger
 from backend.services.blockchain_service import blockchain_service
 
 router = APIRouter(prefix="/blockchain", tags=["Blockchain Evidence Ledger"])
@@ -68,11 +70,12 @@ async def verify_audit_integrity(
     try:
         report = await blockchain_service.verify_audit(db=db, audit_job_id=audit_job_id)
         return BlockchainVerifyResponse(**report)
-    except Exception as e:
-        logger.exception("Failed to verify audit on blockchain")
+    except Exception:
+        correlation_id = uuid.uuid4().hex[:12]
+        logger.exception("Failed to verify audit on blockchain", extra={"correlation_id": correlation_id})
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Verification failed: {str(e)}",
+            detail=f"Verification failed (correlation_id={correlation_id})",
         )
 
 
@@ -82,10 +85,24 @@ async def anchor_audit_job(
     request: Request,
     audit_job_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
+    _user: dict = Depends(require_role(["auditor", "admin"])),
 ) -> BlockchainBlockResponse:
     """Manually anchor or re-anchor an audit job into the blockchain ledger."""
     try:
-        block = await blockchain_service.anchor_audit(db=db, audit_job_id=audit_job_id)
+        block = await blockchain_service.anchor_audit(
+            db=db,
+            audit_job_id=audit_job_id,
+            auditor_id=str(_user.get("sub", "sovereign-auditor-01")),
+        )
+        await audit_logger.log_event(
+            db,
+            actor_id=str(_user.get("sub", "unknown")),
+            role=str(_user.get("role", "auditor")),
+            action="ANCHOR_LEDGER",
+            target_id=str(audit_job_id),
+            client_ip=request.client.host if request.client else None,
+            metadata={"block_height": block.block_height, "merkle_root": block.merkle_root},
+        )
         return BlockchainBlockResponse(
             id=block.id,
             block_height=block.block_height,
@@ -104,11 +121,12 @@ async def anchor_audit_job(
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
-    except Exception as e:
-        logger.exception("Failed to anchor audit job")
+    except Exception:
+        correlation_id = uuid.uuid4().hex[:12]
+        logger.exception("Failed to anchor audit job", extra={"correlation_id": correlation_id})
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Anchoring failed: {str(e)}",
+            detail=f"Anchoring failed (correlation_id={correlation_id})",
         )
 
 

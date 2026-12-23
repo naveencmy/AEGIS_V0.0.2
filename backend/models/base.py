@@ -3,8 +3,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import DateTime, MetaData, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import MetaData
+from sqlalchemy.orm import DeclarativeBase
 
 # Consistent naming convention for constraints (Alembic-friendly)
 NAMING_CONVENTION: dict[str, Any] = {
@@ -14,6 +14,11 @@ NAMING_CONVENTION: dict[str, Any] = {
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 }
+
+
+def utc_now() -> datetime:
+    """Return timezone-aware UTC timestamp."""
+    return datetime.now(timezone.utc)
 
 
 class Base(DeclarativeBase):

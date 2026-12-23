@@ -221,3 +221,153 @@ code, pre, kbd, samp, .font-mono {
   }
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ── Config Drift Adaptive Light/Dark Theme Tokens (tied directly to .cmd-shell / .cmd-shell.is-light) ── */
+.drift-card {
+  background-color: #0d1117;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+}
+.cmd-shell.is-light .drift-card {
+  background-color: #ffffff;
+  border-color: #e4e4e7;
+  color: #18181b;
+}
+
+.drift-card-header {
+  background-color: #11161d;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+}
+.cmd-shell.is-light .drift-card-header {
+  background-color: #ffffff;
+  border-color: #e4e4e7;
+  color: #18181b;
+}
+
+.drift-editor {
+  background-color: #090d13;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+}
+.cmd-shell.is-light .drift-editor {
+  background-color: #fafafa;
+  border-color: #e4e4e7;
+  color: #18181b;
+}
+
+.drift-preset-btn {
+  background-color: #161b22;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f4f4f5;
+}
+.drift-preset-btn:hover {
+  background-color: #1f2630;
+}
+.cmd-shell.is-light .drift-preset-btn {
+  background-color: #ffffff;
+  border-color: #d4d4d8;
+  color: #27272a;
+}
+.cmd-shell.is-light .drift-preset-btn:hover {
+  background-color: #fafafa;
+}
+
+.drift-banner {
+  background-color: #1a1113;
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f4f4f5;
+}
+.cmd-shell.is-light .drift-banner {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #450a0a;
+}
+
+.drift-banner-sub {
+  color: #a1a1aa;
+}
+.cmd-shell.is-light .drift-banner-sub {
+  color: #b91c1c;
+}
+
+.drift-banner-icon {
+  background-color: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+.cmd-shell.is-light .drift-banner-icon {
+  background-color: #fee2e2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.drift-score-pill {
+  background-color: #0d1117;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+}
+.cmd-shell.is-light .drift-score-pill {
+  background-color: #ffffff;
+  border-color: #fecaca;
+  color: #18181b;
+}
+
+.drift-row-removed {
+  background-color: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.2);
+  color: #fef3c7;
+}
+.cmd-shell.is-light .drift-row-removed {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #451a03;
+}
+
+.drift-row-added {
+  background-color: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #fee2e2;
+}
+.cmd-shell.is-light .drift-row-added {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #450a0a;
+}
+
+.drift-footer {
+  background-color: #0d1117;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+}
+.cmd-shell.is-light .drift-footer {
+  background-color: #ffffff;
+  border-color: #e4e4e7;
+  color: #27272a;
+}
+
+.drift-copy-btn {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f4f4f5;
+}
+.drift-copy-btn:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+.cmd-shell.is-light .drift-copy-btn {
+  background-color: #f4f4f5;
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+.cmd-shell.is-light .drift-copy-btn:hover {
+  background-color: #e4e4e7;
+}
+

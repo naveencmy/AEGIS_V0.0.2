@@ -4,8 +4,6 @@ import {
   FileCheck,
   AlertTriangle,
   ArrowRight,
-  Database,
-  Cpu,
   RefreshCw,
   Upload,
   MessageSquare,
@@ -506,27 +504,6 @@ export function Dashboard({ onTabChange, onSelectAudit }) {
             </table>
           </div>
         )}
-      </div>
-
-      {/* ── Subsystem Telemetry ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        {[
-          { icon: Cpu, title: 'Local AI Engine', sub: 'Mistral-7B Q4 GBNF', state: 'OPERATIONAL' },
-          { icon: Database, title: 'RAG Vector Index', sub: 'pgvector HNSW Cosine', state: 'OPERATIONAL' },
-          { icon: Server, title: 'Database Engine', sub: 'PostgreSQL 16 Native', state: 'OPERATIONAL' },
-          { icon: Blocks, title: 'Evidence Ledger', sub: 'SHA-256 Merkle Chain', state: 'VERIFIED' },
-        ].map((sys) => (
-          <div key={sys.title} className="cmd-glass px-4 py-3.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <sys.icon className="w-4 h-4 shrink-0" style={{ color: 'var(--cmd-muted)' }} />
-              <div className="min-w-0">
-                <div className="font-semibold truncate" style={{ color: 'var(--cmd-ink-strong)' }}>{sys.title}</div>
-                <div className="text-[11px] truncate" style={{ color: 'var(--cmd-subtle)' }}>{sys.sub}</div>
-              </div>
-            </div>
-            <span className="text-[9.5px] font-mono shrink-0" style={{ color: 'var(--cmd-ok)' }}>{sys.state}</span>
-          </div>
-        ))}
       </div>
     </div>
   );

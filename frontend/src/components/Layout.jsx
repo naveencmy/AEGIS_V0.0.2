@@ -16,6 +16,8 @@ import {
   Moon,
   Sun,
   ArrowLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
 import { cn } from '../lib/utils';
@@ -41,6 +43,7 @@ const NAV_ITEMS = [...MAIN_NAV_ITEMS, ...DOCS_NAV_ITEMS];
 export function Layout({ activeTab, onTabChange, children }) {
   const [healthStatus, setHealthStatus] = useState('online');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [light, setLight] = useState(false);
 
   const isDocsMode = DOCS_NAV_ITEMS.some((d) => d.id === activeTab);
@@ -81,7 +84,8 @@ export function Layout({ activeTab, onTabChange, children }) {
       {/* ── Left Sidebar ── */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 w-64 flex flex-col justify-between transition-transform duration-200 ease-in-out md:translate-x-0 backdrop-blur-xl border-r',
+          'fixed inset-y-0 left-0 z-40 flex flex-col justify-between transition-all duration-200 ease-in-out md:translate-x-0 backdrop-blur-xl border-r',
+          collapsed ? 'w-[68px]' : 'w-64',
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
         style={{ background: 'var(--cmd-sidebar)', borderColor: 'var(--cmd-border)' }}
@@ -89,11 +93,14 @@ export function Layout({ activeTab, onTabChange, children }) {
         <div>
           {/* Brand Header */}
           <div
-            className="h-[72px] px-4 border-b flex items-center justify-between gap-2"
+            className={cn(
+              'h-[72px] border-b flex items-center gap-2',
+              collapsed ? 'px-2 justify-center' : 'px-4 justify-between'
+            )}
             style={{ borderColor: 'var(--cmd-border)' }}
           >
             <div className="flex items-center gap-2 min-w-0">
-              {isDocsMode && (
+              {isDocsMode && !collapsed && (
                 <button
                   type="button"
                   onClick={() => {
@@ -122,16 +129,35 @@ export function Layout({ activeTab, onTabChange, children }) {
                 <img
                   src="/aegis-mark.png"
                   alt="AEGIS"
-                  className="cmd-logo-invert w-9 h-9 object-contain shrink-0 transition-transform group-hover:scale-105"
+                  className="cmd-logo-invert w-8 h-8 object-contain shrink-0 transition-transform group-hover:scale-105"
                 />
-                <span
-                  className="text-base font-semibold tracking-[0.16em]"
-                  style={{ color: 'var(--cmd-ink-strong)' }}
-                >
-                  AEGIS
-                </span>
+                {!collapsed && (
+                  <span
+                    className="text-base font-semibold tracking-[0.16em]"
+                    style={{ color: 'var(--cmd-ink-strong)' }}
+                  >
+                    AEGIS
+                  </span>
+                )}
               </button>
             </div>
+
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => setCollapsed(true)}
+                className="hidden md:inline-flex p-1.5 rounded-md border transition-colors opacity-75 hover:opacity-100 cursor-pointer"
+                style={{
+                  borderColor: 'var(--cmd-border)',
+                  color: 'var(--cmd-ink-strong)',
+                  background: 'var(--cmd-sec-bg)',
+                }}
+                title="Collapse Sidebar"
+                aria-label="Collapse Sidebar"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
 
             <button
               onClick={() => setMobileOpen(false)}
@@ -143,17 +169,38 @@ export function Layout({ activeTab, onTabChange, children }) {
             </button>
           </div>
 
+          {collapsed && (
+            <div className="hidden md:flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setCollapsed(false)}
+                className="p-1.5 rounded-md border transition-colors opacity-80 hover:opacity-100 cursor-pointer"
+                style={{
+                  borderColor: 'var(--cmd-border)',
+                  color: 'var(--cmd-ink-strong)',
+                  background: 'var(--cmd-sec-bg)',
+                }}
+                title="Expand Sidebar"
+                aria-label="Expand Sidebar"
+              >
+                <PanelLeftOpen className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* Workspace Navigation — switches cleanly between Main App and Dedicated Docs Section */}
-          <div className="p-3 space-y-1">
+          <div className={cn('space-y-1', collapsed ? 'p-2' : 'p-3')}>
             {isDocsMode ? (
               <>
-                <div
-                  className="px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] flex items-center justify-between"
-                  style={{ color: 'var(--cmd-subtle)' }}
-                >
-                  <span>Docs &amp; Reference</span>
-                  <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                </div>
+                {!collapsed && (
+                  <div
+                    className="px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] flex items-center justify-between"
+                    style={{ color: 'var(--cmd-subtle)' }}
+                  >
+                    <span>Docs &amp; Reference</span>
+                    <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  </div>
+                )}
 
                 {DOCS_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
@@ -165,7 +212,11 @@ export function Layout({ activeTab, onTabChange, children }) {
                         onTabChange(item.id);
                         setMobileOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[11px] font-semibold tracking-[0.06em] transition-all text-left border"
+                      title={item.label}
+                      className={cn(
+                        'w-full flex items-center rounded-lg text-[11px] font-semibold tracking-[0.06em] transition-all text-left border',
+                        collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
+                      )}
                       style={{
                         background: isActive ? 'var(--cmd-active-bg)' : 'transparent',
                         color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-muted)',
@@ -176,8 +227,8 @@ export function Layout({ activeTab, onTabChange, children }) {
                         className="w-4 h-4 shrink-0"
                         style={{ color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-subtle)' }}
                       />
-                      <span>{item.label}</span>
-                      {isActive && (
+                      {!collapsed && <span>{item.label}</span>}
+                      {!collapsed && isActive && (
                         <span
                           className="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
                           style={{ background: 'var(--cmd-ink-strong)' }}
@@ -189,13 +240,15 @@ export function Layout({ activeTab, onTabChange, children }) {
               </>
             ) : (
               <>
-                <div
-                  className="px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] flex items-center justify-between"
-                  style={{ color: 'var(--cmd-subtle)' }}
-                >
-                  <span>Navigation</span>
-                  <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                </div>
+                {!collapsed && (
+                  <div
+                    className="px-3 py-2 text-[10px] font-mono uppercase tracking-[0.16em] flex items-center justify-between"
+                    style={{ color: 'var(--cmd-subtle)' }}
+                  >
+                    <span>Navigation</span>
+                    <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  </div>
+                )}
 
                 {MAIN_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
@@ -207,7 +260,11 @@ export function Layout({ activeTab, onTabChange, children }) {
                         onTabChange(item.id);
                         setMobileOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[11px] font-semibold tracking-[0.06em] transition-all text-left border"
+                      title={item.label}
+                      className={cn(
+                        'w-full flex items-center rounded-lg text-[11px] font-semibold tracking-[0.06em] transition-all text-left border',
+                        collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3 py-2.5'
+                      )}
                       style={{
                         background: isActive ? 'var(--cmd-active-bg)' : 'transparent',
                         color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-muted)',
@@ -218,8 +275,8 @@ export function Layout({ activeTab, onTabChange, children }) {
                         className="w-4 h-4 shrink-0"
                         style={{ color: isActive ? 'var(--cmd-ink-strong)' : 'var(--cmd-subtle)' }}
                       />
-                      <span>{item.label}</span>
-                      {isActive && (
+                      {!collapsed && <span>{item.label}</span>}
+                      {!collapsed && isActive && (
                         <span
                           className="ml-auto w-1.5 h-1.5 rounded-full shrink-0"
                           style={{ background: 'var(--cmd-ink-strong)' }}
@@ -234,7 +291,7 @@ export function Layout({ activeTab, onTabChange, children }) {
         </div>
 
         {/* Bottom Sidebar: DOCS Switcher + Session */}
-        <div className="p-3 border-t space-y-3" style={{ borderColor: 'var(--cmd-border)' }}>
+        <div className={cn('border-t space-y-3', collapsed ? 'p-2' : 'p-3')} style={{ borderColor: 'var(--cmd-border)' }}>
           {!isDocsMode && (
             <button
               type="button"
@@ -242,7 +299,11 @@ export function Layout({ activeTab, onTabChange, children }) {
                 onTabChange('blockchain');
                 setMobileOpen(false);
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border transition-all"
+              title="DOCS &amp; Evidence Ledger"
+              className={cn(
+                'w-full flex items-center rounded-lg border transition-all',
+                collapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2.5'
+              )}
               style={{
                 background: 'var(--cmd-card)',
                 borderColor: 'var(--cmd-border)',
@@ -250,40 +311,44 @@ export function Layout({ activeTab, onTabChange, children }) {
               }}
             >
               <FileCode className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-semibold tracking-[0.14em] uppercase">DOCS</span>
+              {!collapsed && <span className="text-xs font-semibold tracking-[0.14em] uppercase">DOCS</span>}
             </button>
           )}
 
           <div
-            className="pt-2.5 border-t flex items-center justify-between"
+            className={cn('pt-2.5 border-t flex items-center', collapsed ? 'justify-center' : 'justify-between')}
             style={{ borderColor: 'var(--cmd-border)' }}
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5" title="Auditor Session (ID: 01-SOVEREIGN)">
               <div
-                className="w-7 h-7 rounded-full border flex items-center justify-center font-mono font-bold text-[10px]"
+                className="w-7 h-7 rounded-full border flex items-center justify-center font-mono font-bold text-[10px] shrink-0"
                 style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border-strong)', color: 'var(--cmd-ink-strong)' }}
               >
                 AU
               </div>
-              <div>
-                <div className="text-xs font-semibold leading-tight" style={{ color: 'var(--cmd-ink-strong)' }}>
-                  Auditor Session
+              {!collapsed && (
+                <div>
+                  <div className="text-xs font-semibold leading-tight" style={{ color: 'var(--cmd-ink-strong)' }}>
+                    Auditor Session
+                  </div>
+                  <div className="text-[10px] font-mono" style={{ color: 'var(--cmd-subtle)' }}>
+                    ID: 01-SOVEREIGN
+                  </div>
                 </div>
-                <div className="text-[10px] font-mono" style={{ color: 'var(--cmd-subtle)' }}>
-                  ID: 01-SOVEREIGN
-                </div>
-              </div>
+              )}
             </div>
 
-            <button
-              onClick={() => onTabChange('landing')}
-              title="Return to Opening Page"
-              className="p-1.5 rounded-md border transition-colors"
-              style={{ borderColor: 'var(--cmd-border)', color: 'var(--cmd-muted)', background: 'var(--cmd-sec-bg)' }}
-              aria-label="Product Landing"
-            >
-              <Home className="w-3.5 h-3.5" />
-            </button>
+            {!collapsed && (
+              <button
+                onClick={() => onTabChange('landing')}
+                title="Return to Opening Page"
+                className="p-1.5 rounded-md border transition-colors"
+                style={{ borderColor: 'var(--cmd-border)', color: 'var(--cmd-muted)', background: 'var(--cmd-sec-bg)' }}
+                aria-label="Product Landing"
+              >
+                <Home className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -297,7 +362,12 @@ export function Layout({ activeTab, onTabChange, children }) {
       )}
 
       {/* ── Main Container ── */}
-      <div className="flex-1 flex flex-col md:pl-64 min-w-0 relative z-10">
+      <div
+        className={cn(
+          'flex-1 flex flex-col min-w-0 relative z-10 transition-all duration-200 ease-in-out',
+          collapsed ? 'md:pl-[68px]' : 'md:pl-64'
+        )}
+      >
         {/* Top Header */}
         <header
           className="sticky top-0 z-20 h-[76px] backdrop-blur-xl border-b px-4 sm:px-6 flex items-center justify-between"
@@ -332,43 +402,6 @@ export function Layout({ activeTab, onTabChange, children }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => onTabChange('blockchain')}
-              className="hidden sm:inline-flex cmd-btn-secondary px-3 py-1.5 text-xs font-medium"
-            >
-              <Blocks className="w-3.5 h-3.5" />
-              <span>Evidence</span>
-            </button>
-
-            <button
-              onClick={() => onTabChange('documentation')}
-              className="hidden sm:inline-flex cmd-btn-secondary px-3 py-1.5 text-xs font-medium"
-            >
-              <FileCode className="w-3.5 h-3.5" />
-              <span>Docs</span>
-            </button>
-
-            <div className="hidden lg:inline-flex cmd-pill items-center gap-1.5 px-3 py-1 text-[10.5px] font-mono">
-              <span className="cmd-live-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>AIR-GAP</span>
-              <span className={light ? 'text-emerald-700 font-bold' : 'text-emerald-300 font-bold'}>ONLINE</span>
-            </div>
-
-            <div className="hidden lg:inline-flex cmd-pill items-center gap-1.5 px-3 py-1 text-[10.5px] font-mono">
-              <Database className="w-3 h-3" />
-              <span>API</span>
-              <span
-                className={cn(
-                  'font-bold',
-                  healthStatus === 'online'
-                    ? (light ? 'text-emerald-700' : 'text-emerald-300')
-                    : (light ? 'text-amber-700' : 'text-amber-300')
-                )}
-              >
-                {healthStatus.toUpperCase()}
-              </span>
-            </div>
-
             <button
               type="button"
               onClick={() => setLight(v => !v)}

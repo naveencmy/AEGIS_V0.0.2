@@ -22,6 +22,10 @@ api.interceptors.response.use(
 
 export const endpoints = {
   health: () => api.get('/health'),
+
+  // Auth
+  login: (data) => api.post('/auth/login', data),
+  refreshToken: (data) => api.post('/auth/refresh', data),
   
   // Devices & Ingestion
   uploadDevice: (formData) => api.post('/devices/upload', formData, {
@@ -30,12 +34,24 @@ export const endpoints = {
   listDevices: (params) => api.get('/devices', { params }),
   getDevice: (id) => api.get(`/devices/${id}`),
   analyzeDrift: (data) => api.post('/devices/drift', data),
+  seedDemoDevices: () => api.post('/devices/seed-demo'),
 
   // Compliance Audits
   createAudit: (data) => api.post('/compliance/audit', data),
   getAudit: (id) => api.get(`/compliance/audit/${id}`),
   listAudits: (params) => api.get('/compliance/audits', { params }),
   complianceQuery: (data) => api.post('/compliance/query', data),
+
+  // Phase 3 Exporters (Ed25519 Proof, Signed PDF, DISA STIG .ckl, NIST OSCAL, SARIF v2.1.0)
+  exportProofBundle: (id) => api.get(`/exports/${id}/proof-bundle`),
+  exportPdf: (id) => api.get(`/exports/${id}/pdf`, { responseType: 'blob' }),
+  exportCkl: (id) => api.get(`/exports/${id}/ckl`, { responseType: 'blob' }),
+  exportOscal: (id) => api.get(`/exports/${id}/oscal`),
+  exportSarif: (id) => api.get(`/exports/${id}/sarif`),
+
+  // Phase 3.5 Autonomous Ops Agent (Panic-Mode Triage & HITL Approval)
+  opsTriage: (data) => api.post('/ops/triage', data),
+  opsApprove: (data) => api.post('/ops/approve', data),
 
   // Blockchain Evidence Ledger
   listBlockchainBlocks: (params) => api.get('/blockchain/blocks', { params }),

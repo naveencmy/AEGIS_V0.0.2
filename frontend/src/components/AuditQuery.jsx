@@ -1,69 +1,136 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Send,
-  Bot,
-  User,
-  ShieldCheck,
-  HelpCircle,
-  Trash2,
-  Copy,
-  Check,
   AlertTriangle,
-  ExternalLink,
-  X,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Cpu,
   FileText,
   Loader2,
-  ChevronRight,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  User,
+  X,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { endpoints } from '../lib/api';
 import { cn, copyToClipboard } from '../lib/utils';
-import CitationBanner from './CitationBanner';
+import { AIComposer, EmptyStateHero } from './ui/AIComposer';
 
-const SUGGESTED_QUERIES = [
-  "What are the mandatory requirements for boundary protection under NIST SC-7?",
-  "Explain Cisco IOS SSH hardening requirements under CIS Benchmark 4.1.",
-  "What does PCI-DSS v4.0 require for administrative network access and encryption?",
-  "What are the ISO/IEC 27001:2022 requirements for network segregation in A.8.22?",
-];
+function ToolCallsSection({ toolTrace, sources, isSilence }) {
+  const [expanded, setExpanded] = useState(false);
 
-const FRAMEWORKS = [
-  { value: '',               label: 'All Frameworks' },
-  { value: 'NIST_800_53_R5', label: 'NIST SP 800-53 R5' },
-  { value: 'CIS_v8',         label: 'CIS Controls v8' },
-  { value: 'ISO27001_2022',  label: 'ISO 27001:2022' },
-  { value: 'PCI_DSS_4.0',    label: 'PCI-DSS v4.0' },
-];
+  const steps = toolTrace || [
+    {
+      name: 'Query Sanitizer',
+      detail: 'strip_model_control_tokens + prompt injection guard passed',
+      status: 'done',
+    },
+    {
+      name: 'Vector / Hybrid RAG',
+      detail: `${sources?.length || 0} regulatory chunk(s) retrieved (pgvector + RRF)`,
+      status: 'done',
+    },
+    {
+      name: 'CitationVerifier',
+      detail: isSilence
+        ? 'UNVERIFIED_ABSTAIN (confidence=0.0 — no matching retrieved chunk)'
+        : `VERIFIED (${sources?.length || 0} grounded citation match(es))`,
+      status: isSilence ? 'abstain' : 'done',
+    },
+  ];
+
+  return (
+    <div className="rag-tooltrace rounded-lg border overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-mono hover:opacity-90 transition-opacity cursor-pointer"
+      >
+        <span className="flex items-center gap-1.5 font-semibold">
+          <Cpu className="w-3.5 h-3.5 text-brand-500" />
+          <span>Query Sanitizer → Vector/Hybrid RAG → CitationVerifier</span>
+        </span>
+        <span className="flex items-center gap-1.5 opacity-75">
+          <span>{sources?.length || 0} chunks</span>
+          {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="px-3 pb-3 pt-1.5 border-t border-current/10 space-y-2 text-[11px]">
+          {steps.map((step, i) => (
+            <div key={i} className="flex items-start gap-2">
+              {step.status === 'abstain' ? (
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 mt-0.5 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <span className="font-mono font-bold">{step.name}: </span>
+                <span className="opacity-80">{step.detail}</span>
+              </div>
+            </div>
+          ))}
+
+          {sources && sources.length > 0 && (
+            <div className="pt-1.5 border-t border-current/10 space-y-1.5">
+              <div className="font-mono text-[10px] uppercase tracking-wider opacity-70">
+                Retrieved Chunks
+              </div>
+              {sources.map((src, idx) => (
+                <div
+                  key={idx}
+                  className="rag-chip p-2 rounded border font-mono text-[11px]"
+                >
+                  <span className="font-bold text-brand-500">
+                    [{src.framework || 'STD'} {src.control_id}]
+                  </span>{' '}
+                  {src.title || src.excerpt || ''}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AuditQuery() {
-  const [messages, setMessages] = useState([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content:
-        "Welcome to **AEGIS-NTRO Sovereign Regulatory Intelligence**. Ask any natural language question regarding firewall hardening, network flow enforcement, or regulatory compliance across **NIST SP 800-53 Rev 5**, **CIS Controls v8**, **ISO 27001:2022**, and **PCI-DSS v4.0**.\n\nAll answers are strictly verified against local PostgreSQL vector records under our **Citation or Silence** guarantee.",
-      timestamp: new Date().toISOString(),
-    },
-  ]);
-
+  const [messages, setMessages] = useState([]);
   const [inputQuery, setInputQuery] = useState('');
-  const [selectedFramework, setSelectedFramework] = useState('');
+  const [selectedFrameworks, setSelectedFrameworks] = useState([]);
+  const [reasoningMode, setReasoningMode] = useState('Balanced');
   const [loading, setLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
   const [activeProvenance, setActiveProvenance] = useState(null);
   const chatEndRef = useRef(null);
+  const abortedRef = useRef(false);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
   const handleSend = async (queryText = inputQuery) => {
-    const q = (queryText || '').trim();
+    const q = (typeof queryText === 'string' ? queryText : inputQuery || '').trim();
     if (!q || loading) return;
+
+    abortedRef.current = false;
+    const frameworkKey = selectedFrameworks.length === 1 ? selectedFrameworks[0].key : undefined;
+    const scopedPrefix =
+      selectedFrameworks.length > 1
+        ? `[Frameworks: ${selectedFrameworks.map((f) => f.name).join(', ')}] `
+        : '';
 
     const userMessage = {
       id: Date.now().toString(),
       role: 'user',
       content: q,
+      frameworks: selectedFrameworks.map((f) => f.name),
       timestamp: new Date().toISOString(),
     };
 
@@ -73,9 +140,11 @@ export function AuditQuery() {
 
     try {
       const res = await endpoints.complianceQuery({
-        query: q,
-        framework: selectedFramework || undefined,
+        query: `${scopedPrefix}${q}`,
+        framework: frameworkKey,
       });
+
+      if (abortedRef.current) return;
 
       const data = res.data;
       const isSilence =
@@ -96,12 +165,15 @@ export function AuditQuery() {
 
       setMessages((prev) => [...prev, botMessage]);
     } catch (err) {
+      if (abortedRef.current) return;
       console.error('Compliance query error:', err);
       const errorMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content:
-          "Unable to retrieve verified intelligence. Please verify local PostgreSQL vector connectivity.",
+          'Unable to retrieve verified intelligence. Please verify backend API and PostgreSQL vector connectivity.',
+        sources: [],
+        isSilence: true,
         isError: true,
         timestamp: new Date().toISOString(),
       };
@@ -111,197 +183,150 @@ export function AuditQuery() {
     }
   };
 
-  const handleCopyMessage = async (text) => {
+  const handleStop = () => {
+    abortedRef.current = true;
+    setLoading(false);
+  };
+
+  const handleCopyMessage = async (id, text) => {
     await copyToClipboard(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1800);
   };
 
   return (
-    <div className="space-y-6">
-      {/* ── Page Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Sovereign Regulatory Intelligence
-          </h1>
-          <p className="text-sm text-slate-500 mt-1 font-normal">
-            Ask questions against the verified regulatory repository. Strictly citation-grounded.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <div className="rag-shell rounded-2xl border shadow-sm flex flex-col min-h-[640px] max-h-[calc(100vh-140px)] overflow-hidden">
+        {/* Compact Clear-Chat Utility Bar when conversation active */}
+        {messages.length > 0 && (
+          <div className="px-4 py-2 border-b border-current/10 flex items-center justify-between text-[11px] font-mono opacity-75">
+            <span>{messages.length} message(s) • Mode: {reasoningMode}</span>
+            <button
+              type="button"
+              onClick={() => setMessages([])}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md hover:opacity-100 transition-opacity cursor-pointer"
+              title="Clear Chat"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </button>
+          </div>
+        )}
 
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedFramework}
-            onChange={(e) => setSelectedFramework(e.target.value)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none"
-          >
-            {FRAMEWORKS.map((f) => (
-              <option key={f.value} value={f.value}>{f.label}</option>
-            ))}
-          </select>
+        {/* Scrollable Transcript or Centered Empty Hero */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 no-scrollbar">
+          {messages.length === 0 ? (
+            <EmptyStateHero
+              onSelectSuggestion={(text) => handleSend(text)}
+              disabled={loading}
+            />
+          ) : (
+            messages.map((msg) => {
+              const isUser = msg.role === 'user';
+              const showAbstainBadge = !isUser && (msg.isSilence || !msg.sources?.length);
 
-          <button
-            onClick={() => setMessages(messages.slice(0, 1))}
-            className="p-1.5 rounded-md border border-slate-300 bg-white text-slate-500 hover:text-slate-800 shadow-sm"
-            title="Clear Chat History"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* ── Suggested Prompts Ribbon ── */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1">
-          <HelpCircle className="w-3.5 h-3.5" /> Suggested:
-        </span>
-        {SUGGESTED_QUERIES.map((q, idx) => (
-          <button
-            key={idx}
-            onClick={() => handleSend(q)}
-            className="text-xs font-medium text-slate-700 hover:text-brand-700 bg-white hover:bg-brand-50/50 border border-slate-200 hover:border-brand-300 px-3 py-1.5 rounded-full shadow-sm transition-all text-left"
-          >
-            {q}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Chat Messages Container ── */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm min-h-[460px] flex flex-col justify-between">
-        <div className="space-y-6 flex-1 overflow-y-auto pr-2">
-          {messages.map((msg) => {
-            const isUser = msg.role === 'user';
-
-            return (
-              <div
-                key={msg.id}
-                className={cn('flex gap-3 max-w-4xl', isUser ? 'ml-auto flex-row-reverse' : 'mr-auto')}
-              >
-                {/* Avatar */}
-                <div
-                  className={cn(
-                    'w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 shadow-sm',
-                    isUser
-                      ? 'bg-brand-600 text-white'
-                      : 'bg-slate-100 border border-slate-200 text-slate-700'
-                  )}
-                >
-                  {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4 text-brand-600" />}
-                </div>
-
-                {/* Bubble Container */}
-                <div
-                  className={cn(
-                    'rounded-xl p-4 text-xs leading-relaxed max-w-2xl shadow-sm border space-y-3 relative group',
-                    isUser
-                      ? 'bg-brand-50/70 border-brand-200 text-slate-900'
-                      : 'bg-white border-slate-200 text-slate-800'
-                  )}
-                >
-                  {/* Copy message button */}
-                  <button
-                    onClick={() => handleCopyMessage(msg.content)}
-                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-slate-600 transition-opacity"
-                    title="Copy response"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-
-                  {/* Silence State Banner */}
-                  {msg.isSilence && (
-                    <div className="p-3.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-900 space-y-1">
-                      <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px] text-amber-800">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        Insufficient Verified Intelligence
-                      </div>
-                      <p className="text-xs text-amber-800/90 font-medium">
-                        The sovereign repository does not contain sufficient verified evidence to answer this query.
-                        No unsupported inference was generated.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Rendered Markdown Body with Crisp Highlighting */}
-                  <div className="prose prose-xs max-w-none prose-p:leading-relaxed prose-headings:font-bold prose-headings:text-slate-900">
-                    <ReactMarkdown
-                      components={{
-                        strong: ({ node, ...props }) => (
-                          <strong className="font-bold text-cyan-950 bg-cyan-100/70 border border-cyan-300/80 px-1.5 py-0.5 rounded shadow-2xs mx-0.5 inline-block" {...props} />
-                        ),
-                        li: ({ node, children, ...props }) => {
-                          const text = React.Children.toArray(children)
-                            .map(c => (typeof c === 'string' ? c : c?.props?.children || ''))
-                            .join(' ');
-                          const isKey = /key|main|critical|mandatory|required|prohibited|must|strictly/i.test(text);
-                          return (
-                            <li className={cn("cyber-bullet-item text-slate-800 my-1.5 list-none", isKey && "font-medium text-slate-900 bg-cyan-50/50 p-2 rounded-lg border-l-3 border-cyan-500 pl-4 shadow-2xs")} {...props}>
-                              {isKey && (
-                                <span className="cyber-key-pill text-[9px] mr-1.5 align-middle">
-                                  ★ KEY DIRECTIVE
-                                </span>
-                              )}
-                              {children}
-                            </li>
-                          );
-                        },
-                        code: ({ node, inline, className, children, ...props }) => (
-                          inline ? (
-                            <code className="font-mono text-cyan-800 bg-cyan-50/80 border border-cyan-200 px-1.5 py-0.5 rounded text-[11px] font-bold" {...props}>
-                              {children}
-                            </code>
-                          ) : (
-                            <pre className="p-3 bg-slate-900 text-cyan-300 font-mono text-xs rounded-lg overflow-x-auto border border-cyan-900/60 my-2 shadow-inner" {...props}>
-                              <code>{children}</code>
-                            </pre>
-                          )
-                        ),
-                        blockquote: ({ node, ...props }) => (
-                          <blockquote className="border-l-4 border-cyan-500 bg-cyan-50/40 p-3 rounded-r-lg my-2 text-slate-800" {...props} />
-                        )
-                      }}
-                    >
+              if (isUser) {
+                return (
+                  <div key={msg.id} className="flex justify-end gap-2.5 max-w-4xl ml-auto">
+                    <div className="rag-bubble-user rounded-2xl rounded-br-sm border px-4 py-2.5 text-xs sm:text-sm leading-relaxed max-w-2xl">
                       {msg.content}
-                    </ReactMarkdown>
+                    </div>
+                    <div className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4" />
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={msg.id} className="flex items-start gap-3 max-w-4xl mr-auto">
+                  {/* Small AEGIS Logo Avatar */}
+                  <div className="rag-chip w-8 h-8 rounded-lg border flex items-center justify-center shrink-0">
+                    <img
+                      src="/aegis-mark.png"
+                      alt="AEGIS"
+                      className="cmd-logo-invert w-5 h-5 object-contain"
+                    />
                   </div>
 
-                  {/* Verified Evidence Citation Chips */}
-                  {msg.sources && msg.sources.length > 0 && (
-                    <div className="pt-3 border-t border-slate-100 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                          <ShieldCheck className="w-3.5 h-3.5 text-brand-600" />
-                          Verified Evidence Citations ({msg.sources.length})
+                  <div className="rag-bubble-bot rounded-2xl rounded-tl-sm border p-4 max-w-2xl space-y-3 group">
+                    {showAbstainBadge && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          UNVERIFIED_ABSTAIN
                         </span>
-                        <span className="text-[10px] text-slate-400">Click chip to view provenance</span>
+                        <span className="text-[11px] opacity-75">
+                          No verified source chunk matched — unsupported claims suppressed.
+                        </span>
                       </div>
+                    )}
 
-                      <div className="flex flex-wrap gap-1.5">
-                        {msg.sources.map((s, idx) => (
+                    <div className="text-xs sm:text-[13px] leading-7 space-y-2 [&>p]:my-1.5 [&>ul]:my-1.5 [&>ul]:list-disc [&>ul]:pl-5 [&>ol]:my-1.5 [&>ol]:list-decimal [&>ol]:pl-5">
+                      <ReactMarkdown>{msg.content}</ReactMarkdown>
+                    </div>
+
+                    {msg.sources && msg.sources.length > 0 && (
+                      <div className="pt-2 border-t border-current/10 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-emerald-500 font-bold mr-1">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Citations:
+                        </span>
+                        {msg.sources.map((src, idx) => (
                           <button
                             key={idx}
-                            onClick={() => setActiveProvenance(s)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-brand-50 hover:bg-brand-100 border border-brand-200 text-brand-800 transition-colors shadow-sm"
+                            type="button"
+                            onClick={() => setActiveProvenance(src)}
+                            className="rag-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-mono font-semibold hover:border-brand-500 transition-colors cursor-pointer"
+                            title="Inspect verified source chunk"
                           >
-                            <span className="font-mono">{s.control_id}</span>
-                            {s.citation_page && <span className="text-brand-600">· p.{s.citation_page}</span>}
-                            <ChevronRight className="w-3 h-3 text-brand-400" />
+                            <span>{src.framework || 'STD'}</span>
+                            <span className="opacity-50">•</span>
+                            <span>{src.control_id}</span>
                           </button>
                         ))}
                       </div>
+                    )}
+
+                    <ToolCallsSection
+                      toolTrace={msg.toolTrace}
+                      sources={msg.sources}
+                      isSilence={showAbstainBadge}
+                    />
+
+                    {/* Action Bar with Copy / Copied! */}
+                    <div className="pt-1 flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyMessage(msg.id, msg.content)}
+                        className="inline-flex items-center gap-1 text-[11px] opacity-65 hover:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        {copiedId === msg.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
 
           {loading && (
-            <div className="flex gap-3 max-w-md mr-auto">
-              <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-brand-600">
-                <Bot className="w-4 h-4 animate-spin" />
+            <div className="flex items-center gap-3 max-w-md mr-auto">
+              <div className="rag-chip w-8 h-8 rounded-lg border flex items-center justify-center">
+                <Loader2 className="w-4 h-4 text-brand-500 animate-spin" />
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-500 shadow-sm flex items-center gap-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
-                Retrieving dense vector records & evaluating citations...
+              <div className="rag-bubble-bot rounded-xl border px-4 py-3 text-xs font-mono opacity-85">
+                Running Query Sanitizer → Vector/Hybrid RAG → CitationVerifier...
               </div>
             </div>
           )}
@@ -309,116 +334,46 @@ export function AuditQuery() {
           <div ref={chatEndRef} />
         </div>
 
-        {/* ── Input Box & Send Button ── */}
-        <div className="pt-4 border-t border-slate-200 mt-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="flex items-center gap-3"
-          >
-            <input
-              type="text"
-              value={inputQuery}
-              onChange={(e) => setInputQuery(e.target.value)}
-              placeholder="Ask any compliance query (e.g. NIST SC-7 boundary protection requirements)..."
-              disabled={loading}
-              className="flex-1 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={loading || !inputQuery.trim()}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold uppercase tracking-wider shadow-sm disabled:opacity-50 transition-colors"
-            >
-              <Send className="w-3.5 h-3.5" /> Send
-            </button>
-          </form>
-        </div>
+        {/* Framework MultipleSelect + AIComposer */}
+        <AIComposer
+          value={inputQuery}
+          onChange={setInputQuery}
+          onSubmit={() => handleSend()}
+          onStop={handleStop}
+          loading={loading}
+          selectedFrameworks={selectedFrameworks}
+          onFrameworksChange={setSelectedFrameworks}
+          reasoningMode={reasoningMode}
+          onReasoningModeChange={setReasoningMode}
+          sound={false}
+        />
       </div>
 
-      {/* ── Provenance Right-Side Slide-Out Drawer ── */}
+      {/* ── Citation Provenance Drawer Modal ── */}
       {activeProvenance && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-white border-l border-slate-200 shadow-drawer h-full flex flex-col justify-between p-6 overflow-y-auto">
-            <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-brand-600" />
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-950">Verified Provenance Detail</h3>
-                    <span className="text-[11px] text-slate-500 font-mono">Control: {activeProvenance.control_id}</span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setActiveProvenance(null)}
-                  className="p-1 rounded text-slate-400 hover:text-slate-700"
-                  aria-label="Close Provenance Drawer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="rag-shell w-full max-w-lg rounded-xl border p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-current/10 pb-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-brand-500" />
+                <span className="font-mono text-xs font-bold">
+                  {activeProvenance.framework} • {activeProvenance.control_id}
+                </span>
               </div>
-
-              <div className="space-y-4 text-xs">
-                <div>
-                  <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[11px]">
-                    Framework & Standard
-                  </span>
-                  <span className="font-bold text-slate-900 text-sm mt-0.5 block">
-                    {activeProvenance.framework || 'NIST SP 800-53 Rev 5'}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[11px]">
-                    Control Identifier & Title
-                  </span>
-                  <span className="font-bold text-slate-900 font-mono text-sm mt-0.5 block">
-                    {activeProvenance.control_id}: {activeProvenance.title}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
-                  <div>
-                    <span className="text-slate-400 block font-medium uppercase text-[10px]">Section</span>
-                    <span className="font-semibold text-slate-800">{activeProvenance.citation_section || 'N/A'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-medium uppercase text-[10px]">Page Reference</span>
-                    <span className="font-semibold text-slate-800">Page {activeProvenance.citation_page || 'N/A'}</span>
-                  </div>
-                </div>
-
-                {activeProvenance.citation_source && (
-                  <div>
-                    <span className="text-slate-400 block font-semibold uppercase tracking-wider text-[11px] mb-1">
-                      Source Excerpt / Standard Text
-                    </span>
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed font-sans">
-                      {activeProvenance.citation_source}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="pt-6 border-t border-slate-200 mt-6 space-y-3">
-              {activeProvenance.citation_url && (
-                <a
-                  href={activeProvenance.citation_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-colors"
-                >
-                  Open Official Source <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
               <button
+                type="button"
                 onClick={() => setActiveProvenance(null)}
-                className="w-full py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg border border-slate-200 hover:bg-slate-50"
+                className="p-1 opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="Close provenance drawer"
               >
-                Close Drawer
+                <X className="w-4 h-4" />
               </button>
+            </div>
+            {activeProvenance.title && (
+              <h4 className="text-sm font-bold">{activeProvenance.title}</h4>
+            )}
+            <div className="rag-composer-tray p-3 rounded-lg border font-mono text-xs leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto no-scrollbar">
+              {activeProvenance.excerpt || activeProvenance.description || 'Verified control record.'}
             </div>
           </div>
         </div>

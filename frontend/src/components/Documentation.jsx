@@ -11,123 +11,169 @@ import {
   ExternalLink,
   Copy,
   Check,
-  Layers,
-  Search,
   Radio,
   Lock,
   ArrowRight,
-  Code2,
-  FileText,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
-import { cn } from '../lib/utils';
+import { copyToClipboard } from '../lib/utils';
+
+const SECTIONS = [
+  { id: 'overview',   label: 'Architecture',    icon: Server },
+  { id: 'api',        label: 'API Reference',   icon: FileCode },
+  { id: 'vendors',    label: 'Vendor Parsers',  icon: Terminal },
+  { id: 'frameworks', label: 'Frameworks',      icon: BookOpen },
+  { id: 'blockchain', label: 'Evidence Ledger', icon: Blocks },
+  { id: 'deployment', label: 'Deployment',      icon: Cpu },
+];
+
+const API_ENDPOINTS = [
+  {
+    method: 'POST',
+    path: '/api/v1/devices/upload',
+    summary: 'Upload Device Configuration',
+    desc: 'Stores a raw Cisco, Palo Alto, Juniper, or Fortinet configuration (max 10 MB).',
+    payload: `multipart/form-data:
+  file: <config_file>
+  vendor: "cisco_asa" | "cisco_ios" | "palo_alto" | "juniper" | "fortinet"
+  device_name: "BORDER-FW-01"`,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/compliance/audit',
+    summary: 'Run Multi-Framework Audit',
+    desc: 'Parses AST, retrieves controls via Hybrid RAG, evaluates rules, and anchors a Merkle block.',
+    payload: `{
+  "device_config_id": "<uuid>",
+  "frameworks": ["nist_800_53_r5", "cis_v8", "iso27001_2022", "pci_dss_4_0"]
+}`,
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/compliance/audit/{id}',
+    summary: 'Get Audit Report & Findings',
+    desc: 'Returns compliance score, severity counts, remediation playbooks, and blockchain proof.',
+    payload: `{
+  "id": "<uuid>",
+  "compliance_score_percent": 75.0,
+  "total_findings": 3,
+  "blockchain_anchored": true,
+  "findings": [...]
+}`,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/compliance/query',
+    summary: 'Sovereign RAG Assistant Query',
+    desc: 'Sanitizes prompt, checks OWASP LLM injections, and returns cited answers.',
+    payload: `{
+  "query": "What are the boundary protection requirements under NIST SC-7?",
+  "framework": "NIST_800_53_R5",
+  "top_k": 5
+}`,
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/devices/drift',
+    summary: 'Analyze Configuration Drift',
+    desc: 'Compares baseline vs. current configs for line-level and semantic regressions.',
+    payload: `{
+  "vendor": "cisco_asa",
+  "baseline_config": "<baseline>",
+  "current_config": "<current>",
+  "hostname": "BORDER-FW-01"
+}`,
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/blockchain/verify/{audit_job_id}',
+    summary: 'Verify Audit Merkle Proof',
+    desc: 'Recomputes SHA-256 hashes of config and findings against the committed ledger block.',
+    payload: `{
+  "is_valid": true,
+  "block_height": 1,
+  "merkle_root": "8f3b2c..."
+}`,
+  },
+];
 
 export function Documentation({ onTabChange }) {
   const [activeDocSection, setActiveDocSection] = useState('overview');
   const [copiedKey, setCopiedKey] = useState(null);
-  const [apiHealth, setApiHealth] = useState({ checking: true, live: false, port: '8000' });
+  const [apiHealth, setApiHealth] = useState({ checking: true, live: false });
 
   useEffect(() => {
     endpoints
       .health()
-      .then((res) => {
-        setApiHealth({ checking: false, live: res.status === 200, port: '8000' });
-      })
-      .catch(() => {
-        setApiHealth({ checking: false, live: false, port: '8000' });
-      });
+      .then((res) => setApiHealth({ checking: false, live: res.status === 200 }))
+      .catch(() => setApiHealth({ checking: false, live: false }));
   }, []);
 
-  const handleCopy = (text, key) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
+  const handleCopy = async (text, key) => {
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    }
   };
 
-  const SECTIONS = [
-    { id: 'overview',     label: '1. Architecture & Security', icon: Server },
-    { id: 'api',          label: '2. FastAPI OpenAPI / Swagger', icon: FileCode },
-    { id: 'vendors',      label: '3. Multi-Vendor Parsers',    icon: Terminal },
-    { id: 'frameworks',   label: '4. Regulatory Standards',    icon: BookOpen },
-    { id: 'blockchain',   label: '5. Blockchain Evidence Specs', icon: Blocks },
-    { id: 'deployment',   label: '6. Air-Gap Deployment Runbook', icon: Cpu },
-  ];
-
   return (
-    <div className="space-y-6">
-      {/* ── Documentation Banner ── */}
-      <div className="rounded-xl border border-cyan-500/30 bg-gradient-to-r from-white via-cyan-50/40 to-white p-6 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-400/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 text-[11px] font-bold uppercase tracking-wider mb-2 border border-cyan-300">
-              <BookOpen className="w-3.5 h-3.5 text-cyan-700" />
-              <span>Official System Technical Reference v2.0</span>
-            </div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 flex items-center gap-2">
-              AEGIS-NTRO Documentation & API Catalog
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl font-normal">
-              Architecture whitepapers, deterministic multi-vendor AST parsing schemas, sovereign local inference workflows, and live REST API specifications.
-            </p>
+    <div className="space-y-5">
+      {/* ── Header Banner ── */}
+      <div className="cmd-glass p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="text-[10.5px] font-mono uppercase tracking-[0.14em]" style={{ color: 'var(--cmd-subtle)' }}>
+            System Documentation · v2.0
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <a
-              href="http://127.0.0.1:8000/docs"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-brand-600 to-cyan-600 hover:from-brand-700 hover:to-cyan-700 text-white text-xs font-bold shadow-md shadow-cyan-500/20 transition-all hover:scale-[1.02]"
-            >
-              <ExternalLink className="w-4 h-4" />
-              <span>Open Swagger UI (:8000/docs)</span>
-            </a>
-            {onTabChange && (
-              <button
-                onClick={() => onTabChange('blockchain')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-bold transition-all shadow-sm"
-              >
-                <Blocks className="w-4 h-4 text-cyan-600" />
-                <span>Evidence Locker</span>
-              </button>
+          <h2 className="cmd-serif text-xl" style={{ color: 'var(--cmd-ink-strong)' }}>
+            AEGIS-NTRO Technical Reference
+          </h2>
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono pt-1">
+            {apiHealth.checking ? (
+              <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--cmd-muted)' }}>
+                <Radio className="w-3.5 h-3.5 animate-spin" /> Checking API…
+              </span>
+            ) : apiHealth.live ? (
+              <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--cmd-ok)' }}>
+                <CheckCircle2 className="w-3.5 h-3.5" /> API ONLINE (:8000)
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--cmd-warn)' }}>
+                <AlertCircle className="w-3.5 h-3.5" /> API OFFLINE
+              </span>
             )}
+            <span style={{ color: 'var(--cmd-subtle)' }}>· OpenAPI: /openapi.json</span>
           </div>
         </div>
 
-        {/* Live Backend Connection Status */}
-        <div className="mt-4 pt-3 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold text-slate-700">FastAPI Daemon Status:</span>
-            {apiHealth.checking ? (
-              <span className="inline-flex items-center gap-1.5 text-slate-500 font-mono text-[11px]">
-                <Radio className="w-3.5 h-3.5 animate-spin text-cyan-600" /> Probing localhost:8000...
-              </span>
-            ) : apiHealth.live ? (
-              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 font-mono text-[11px]">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                ONLINE (http://127.0.0.1:8000)
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-amber-700 font-bold bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200 font-mono text-[11px]">
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                OFFLINE (Run: uvicorn backend.main:app)
-              </span>
-            )}
-          </div>
-          <div className="font-mono text-[11px] text-slate-500">
-            OpenAPI Spec: <code className="text-cyan-700 font-bold">/openapi.json</code>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href="http://127.0.0.1:8000/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="cmd-btn-primary px-4 py-2 text-xs"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> Swagger UI
+          </a>
+          {onTabChange && (
+            <button
+              type="button"
+              onClick={() => onTabChange('blockchain')}
+              className="cmd-btn-secondary px-3.5 py-2 text-xs font-medium"
+            >
+              <Blocks className="w-3.5 h-3.5" /> Evidence Ledger
+            </button>
+          )}
         </div>
       </div>
 
-      {/* ── Main Content Grid: Sidebar + Doc Viewer ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Navigation Column */}
-        <div className="lg:col-span-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-1">
-          <div className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-            Specification Chapters
+      {/* ── Main Grid: Chapter Nav + Content ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-3 cmd-glass p-2.5 space-y-1">
+          <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.14em]" style={{ color: 'var(--cmd-subtle)' }}>
+            Chapters
           </div>
           {SECTIONS.map((sec) => {
             const Icon = sec.icon;
@@ -135,203 +181,135 @@ export function Documentation({ onTabChange }) {
             return (
               <button
                 key={sec.id}
+                type="button"
                 onClick={() => setActiveDocSection(sec.id)}
-                className={cn(
-                  'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-left transition-all',
-                  active
-                    ? 'bg-gradient-to-r from-brand-50 to-cyan-50/80 text-cyan-900 border-l-4 border-cyan-500 font-bold shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                )}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition-all"
+                style={{
+                  background: active ? 'var(--cmd-active-bg)' : 'transparent',
+                  color: active ? 'var(--cmd-ink-strong)' : 'var(--cmd-muted)',
+                  border: `1px solid ${active ? 'var(--cmd-border-strong)' : 'transparent'}`,
+                }}
               >
-                <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-cyan-600' : 'text-slate-400')} />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{sec.label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Detail Panel */}
-        <div className="lg:col-span-9 rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
-          {/* Section 1: Overview */}
+        <div className="lg:col-span-9 cmd-glass p-6 space-y-5 text-xs">
+          {/* Architecture */}
           {activeDocSection === 'overview' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div>
-                <span className="text-xs font-mono text-cyan-700 font-bold uppercase tracking-wider">Chapter 01</span>
-                <h3 className="text-xl font-bold text-slate-900 mt-1">Architecture & Sovereign Security Model</h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  System architecture designed for air-gapped defense networks and mission-critical enterprise perimeters.
+                <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                  01 · Architecture
+                </div>
+                <h3 className="cmd-serif text-xl mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  Sovereign Security Model
+                </h3>
+              </div>
+
+              <div
+                className="p-4 rounded-lg border-l-2 space-y-1"
+                style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-ok)' }}
+              >
+                <div className="font-mono text-[10.5px] font-bold flex items-center gap-1.5" style={{ color: 'var(--cmd-ok)' }}>
+                  <ShieldCheck className="w-3.5 h-3.5" /> ZERO EXTERNAL EXFILTRATION
+                </div>
+                <p className="leading-relaxed" style={{ color: 'var(--cmd-ink)' }}>
+                  All AST parsing, BGE-M3 embeddings, pgvector lookups, and Mistral-7B reasoning execute strictly inside your local boundary — zero cloud telemetry required.
                 </p>
               </div>
 
-              {/* Main Directive Highlight */}
-              <div className="p-4 rounded-lg bg-cyan-50/80 border border-cyan-200 text-xs">
-                <span className="font-bold text-cyan-950 flex items-center gap-1.5 mb-1">
-                  <ShieldCheck className="w-4 h-4 text-cyan-700" />
-                  ★ MAIN DIRECTIVE: ZERO EXTERNAL EXFILTRATION
-                </span>
-                <p className="text-slate-700 leading-relaxed">
-                  AEGIS-NTRO operates with an absolute air-gap guarantee. All AST parsing, vector embedding generation, pgvector similarity lookups, and Mistral-7B reasoning occur strictly on sovereign local hardware. No outbound telemetry or external cloud LLM connections are permitted.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
-                  <div className="font-bold text-slate-900 flex items-center gap-2">
-                    <Database className="w-4 h-4 text-brand-600" />
-                    Unified PostgreSQL 16 + pgvector
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-4 rounded-lg border space-y-1.5" style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}>
+                  <div className="font-semibold flex items-center gap-2" style={{ color: 'var(--cmd-ink-strong)' }}>
+                    <Database className="w-4 h-4" /> PostgreSQL 16 + pgvector
                   </div>
-                  <p className="text-slate-600 leading-relaxed">
-                    Single source of truth storing relational audit jobs, findings, framework controls, and 768-dimensional dense embeddings with HNSW indexing.
+                  <p className="leading-relaxed" style={{ color: 'var(--cmd-muted)' }}>
+                    Single DB engine for audit records, 1024-dim HNSW vectors, BM25 tsvector search, and row-locking job queues.
                   </p>
                 </div>
-
-                <div className="p-4 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
-                  <div className="font-bold text-slate-900 flex items-center gap-2">
-                    <Cpu className="w-4 h-4 text-cyan-600" />
-                    Deterministic Local AI Engine
+                <div className="p-4 rounded-lg border space-y-1.5" style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}>
+                  <div className="font-semibold flex items-center gap-2" style={{ color: 'var(--cmd-ink-strong)' }}>
+                    <Cpu className="w-4 h-4" /> Local AI Reasoning
                   </div>
-                  <p className="text-slate-600 leading-relaxed">
-                    Local Mistral-7B Instruct (Q4_K_M) with temperature=0.0 and GBNF grammar constraints enforcing strict JSON output structures.
+                  <p className="leading-relaxed" style={{ color: 'var(--cmd-muted)' }}>
+                    3-tier engine: Cloudflare Workers AI (edge), local Mistral-7B Q4 GGUF with GBNF grammar, or deterministic rule fallback.
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-5 space-y-3">
-                <h4 className="text-sm font-bold text-slate-900">Audit Pipeline Workflow</h4>
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="p-3 rounded-lg bg-slate-900 text-slate-200 flex items-center justify-between">
-                    <span>1. Ingest Raw Config File</span>
-                    <span className="text-cyan-400">Cisco / Palo Alto / Juniper / Fortinet</span>
+              <div className="space-y-2 font-mono text-[11px]">
+                {[
+                  ['1. Ingest Raw Config', 'Cisco / Palo Alto / Juniper / Fortinet'],
+                  ['2. AST Normalization', 'ACLs, NAT, Crypto, AAA, Logging'],
+                  ['3. Hybrid RAG Retrieval', 'pgvector HNSW + BM25 + RRF (k=60)'],
+                  ['4. Cited Evaluation', 'Control ID + Section + Page'],
+                  ['5. Merkle Anchoring', 'SHA-256 Block Chain Proof'],
+                ].map(([step, detail]) => (
+                  <div
+                    key={step}
+                    className="px-3.5 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2"
+                    style={{ background: 'var(--cmd-code-bg)', borderColor: 'rgba(255,255,255,0.08)', color: '#e2e8f0' }}
+                  >
+                    <span>{step}</span>
+                    <span className="text-emerald-300">{detail}</span>
                   </div>
-                  <div className="p-3 rounded-lg bg-slate-900 text-slate-200 flex items-center justify-between">
-                    <span>2. Deterministic AST Normalization</span>
-                    <span className="text-cyan-400">Extract ACLs, Interfaces, NAT, Crypto</span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-slate-900 text-slate-200 flex items-center justify-between">
-                    <span>3. Hybrid pgvector RAG Matching</span>
-                    <span className="text-cyan-400">HNSW Cosine + BM25 Lexical Keyword Filter</span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-slate-900 text-slate-200 flex items-center justify-between">
-                    <span>4. Verifiable Citation Pairing</span>
-                    <span className="text-emerald-400">Publication Section + Page Number</span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-slate-900 text-slate-200 flex items-center justify-between">
-                    <span>5. SHA-256 Merkle Block Minting</span>
-                    <span className="text-purple-400">Anchored in Immutable Blockchain</span>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           )}
 
-          {/* Section 2: API Reference */}
+          {/* API Reference */}
           {activeDocSection === 'api' && (
-            <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <span className="text-xs font-mono text-cyan-700 font-bold uppercase tracking-wider">Chapter 02</span>
-                  <h3 className="text-xl font-bold text-slate-900 mt-1">REST API Reference & OpenAPI Schema</h3>
-                  <p className="text-xs text-slate-600 mt-1">
-                    FastAPI endpoints exposed on <code className="font-mono text-cyan-800 font-bold">http://127.0.0.1:8000</code>.
-                  </p>
+            <div className="space-y-4">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                  02 · API Reference
                 </div>
-                <a
-                  href="http://127.0.0.1:8000/docs"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold shadow-sm transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Launch Swagger UI
-                </a>
+                <h3 className="cmd-serif text-xl mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  FastAPI REST Endpoints (/api/v1)
+                </h3>
               </div>
 
-              {/* Endpoint Cards */}
-              <div className="space-y-4">
-                {[
-                  {
-                    method: 'POST',
-                    path: '/api/audit',
-                    summary: 'Execute Multi-Vendor Compliance Audit',
-                    desc: 'Uploads raw configuration file with target framework filters, parses AST, runs deterministic rules, and returns finding array with score.',
-                    payload: `multipart/form-data:
-  file: <config_file>
-  frameworks: ["NIST SP 800-53", "CIS Controls", "ISO 27001", "PCI-DSS"]`,
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/audit/{id}',
-                    summary: 'Retrieve Audit Run Details & Findings',
-                    desc: 'Returns compliance score, severity breakdown, finding details with citations, remediation CLI scripts, and blockchain anchor status.',
-                    payload: `Response:
-{
-  "id": "7d51865a-8b1e-4512-b13c-e098a876d001",
-  "compliance_score_percent": 94.2,
-  "total_findings": 14,
-  "critical_count": 2,
-  "blockchain_anchored": true,
-  "findings": [...]
-}`,
-                  },
-                  {
-                    method: 'POST',
-                    path: '/api/query',
-                    summary: 'Sovereign RAG Regulatory Intelligence',
-                    desc: 'Queries pgvector with natural language. Enforces "Citation or Silence" invariant; returns exact control section and page number.',
-                    payload: `POST JSON:
-{
-  "query": "What are boundary requirements for permit ip any any under NIST?",
-  "framework_filter": "NIST SP 800-53"
-}`,
-                  },
-                  {
-                    method: 'POST',
-                    path: '/api/drift',
-                    summary: 'Configuration Drift & Regression Analysis',
-                    desc: 'Compares two running configurations (Baseline vs Current) to detect altered cryptographic ciphers, relaxed ACL rules, and compliance drops.',
-                    payload: `multipart/form-data:
-  baseline_file: <baseline.cfg>
-  current_file: <current.cfg>`,
-                  },
-                  {
-                    method: 'GET',
-                    path: '/api/blockchain/verify/{audit_id}',
-                    summary: 'Cryptographic Blockchain Ledger Verification',
-                    desc: 'Validates SHA-256 Merkle root, block index, timestamp, and hash chain linkage against the tamper-evident ledger.',
-                    payload: `Response:
-{
-  "valid": true,
-  "block_height": 1284,
-  "merkle_root": "0x4a9b2c...",
-  "verified_at": "2026-10-05T07:12:00Z"
-}`,
-                  },
-                ].map((ep, idx) => (
-                  <div key={idx} className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-2 text-xs">
+              <div className="space-y-3">
+                {API_ENDPOINTS.map((ep, idx) => (
+                  <div
+                    key={ep.path}
+                    className="p-4 rounded-lg border space-y-2"
+                    style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 font-mono">
                         <span
-                          className={cn(
-                            'px-2 py-0.5 rounded text-[11px] font-bold font-mono',
-                            ep.method === 'POST' ? 'bg-cyan-100 text-cyan-800' : 'bg-emerald-100 text-emerald-800'
-                          )}
+                          className="cmd-pill px-2 py-0.5 text-[10px] font-bold"
+                          style={{ color: ep.method === 'POST' ? 'var(--cmd-warn)' : 'var(--cmd-ok)' }}
                         >
                           {ep.method}
                         </span>
-                        <span className="font-bold text-slate-900">{ep.path}</span>
+                        <span className="font-semibold" style={{ color: 'var(--cmd-ink-strong)' }}>{ep.path}</span>
                       </div>
-                      <span className="text-[11px] text-slate-500 font-semibold">{ep.summary}</span>
+                      <span style={{ color: 'var(--cmd-subtle)' }}>{ep.summary}</span>
                     </div>
-                    <p className="text-slate-600 leading-relaxed">{ep.desc}</p>
-                    <div className="bg-slate-900 rounded p-2.5 text-slate-200 font-mono text-[11px] overflow-x-auto relative">
+                    <p style={{ color: 'var(--cmd-muted)' }}>{ep.desc}</p>
+                    <div className="relative">
                       <button
+                        type="button"
                         onClick={() => handleCopy(ep.payload, `ep-${idx}`)}
-                        className="absolute top-2 right-2 p-1 text-slate-400 hover:text-white"
-                        title="Copy Payload"
+                        className="absolute top-2 right-2 p-1 rounded hover:bg-white/10"
+                        style={{ color: '#9a9a9a' }}
+                        title="Copy payload"
                       >
                         {copiedKey === `ep-${idx}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       </button>
-                      <pre className="pr-6">{ep.payload}</pre>
+                      <pre
+                        className="p-3 pr-9 rounded-lg font-mono text-[11px] overflow-x-auto border"
+                        style={{ background: 'var(--cmd-code-bg)', borderColor: 'rgba(255,255,255,0.08)', color: '#e2e8f0' }}
+                      >
+                        {ep.payload}
+                      </pre>
                     </div>
                   </div>
                 ))}
@@ -339,248 +317,212 @@ export function Documentation({ onTabChange }) {
             </div>
           )}
 
-          {/* Section 3: Multi-Vendor Parsers */}
+          {/* Vendor Parsers */}
           {activeDocSection === 'vendors' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <span className="text-xs font-mono text-cyan-700 font-bold uppercase tracking-wider">Chapter 03</span>
-                <h3 className="text-xl font-bold text-slate-900 mt-1">Multi-Vendor Configuration Parsers</h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  Deterministic syntax engines converting vendor-specific network configurations into unified AST objects.
-                </p>
+                <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                  03 · Vendor Parsers
+                </div>
+                <h3 className="cmd-serif text-xl mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  Multi-Vendor Configuration Engines
+                </h3>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {[
                   {
-                    vendor: 'Cisco Systems',
-                    models: 'Cisco IOS-XE, IOS-XR, ASA 5500-X, Firepower FTD',
-                    features: ['Named & standard ACLs', 'crypto isakmp / ipsec policies', 'BGP/OSPF authentication', 'Management SSH/SNMP v3'],
+                    vendor: 'Cisco IOS / ASA',
+                    models: 'IOS-XE, ASA 9.x+',
+                    features: ['Extended/Standard ACLs', 'ISAKMP / IPSec policies', 'SSH, Telnet, SNMP v2/v3'],
                     syntax: 'access-list OUTSIDE_IN extended permit ip any any',
                   },
                   {
-                    vendor: 'Palo Alto Networks',
-                    models: 'PAN-OS 10.x, 11.x, VM-Series, PA-400/3200/5200',
-                    features: ['Security policy rules (rulebase)', 'App-ID & User-ID bindings', 'SSL Decryption profiles', 'WildFire & Antivirus profiles'],
-                    syntax: 'set rulebase security rules Allow-All action allow',
+                    vendor: 'Palo Alto PAN-OS',
+                    models: 'PAN-OS 10.x / 11.x XML',
+                    features: ['Security & NAT rulebase', 'Zone protection profiles', 'App-ID & service objects'],
+                    syntax: '<action>allow</action>',
                   },
                   {
-                    vendor: 'Juniper Networks',
-                    models: 'Junos OS 21.x+, SRX Series Gateway, MX Routers',
-                    features: ['Hierarchical security policies', 'Address-book sets', 'IKE/IPSec phase-1/2 proposals', 'Screening options (SYN flood)'],
-                    syntax: 'set security policies from-zone untrust to-zone trust policy Permit-All then permit',
+                    vendor: 'Juniper JunOS',
+                    models: 'JunOS 20.x+ / SRX',
+                    features: ['Security policies (set)', 'Address books', 'System services & SNMP'],
+                    syntax: 'set security policies from-zone untrust to-zone trust ...',
                   },
                   {
-                    vendor: 'Fortinet',
-                    models: 'FortiOS 7.0+, FortiGate 60F - 1800F',
-                    features: ['config firewall policy', 'config vpn ipsec phase1-interface', 'config system admin (2FA)', 'Antivirus & IPS profiles'],
-                    syntax: 'config firewall policy\n  edit 1\n    set action accept\n    set srcaddr "all"\n  next\nend',
+                    vendor: 'Fortinet FortiOS',
+                    models: 'FortiOS 7.x / FortiGate',
+                    features: ['Firewall policy blocks', 'Admin access settings', 'Interface allowaccess'],
+                    syntax: 'config firewall policy\n  edit 1\n    set action accept\n  next\nend',
                   },
-                ].map((v, idx) => (
-                  <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50/60 p-5 space-y-3 text-xs">
+                ].map((v) => (
+                  <div
+                    key={v.vendor}
+                    className="p-4 rounded-lg border space-y-2.5"
+                    style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}
+                  >
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-sm text-slate-900">{v.vendor}</h4>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 font-semibold border border-cyan-200">
-                        PARSER VERIFIED
-                      </span>
+                      <h4 className="font-semibold text-sm" style={{ color: 'var(--cmd-ink-strong)' }}>{v.vendor}</h4>
+                      <span className="font-mono text-[10px]" style={{ color: 'var(--cmd-ok)' }}>ACTIVE</span>
                     </div>
-                    <div className="text-[11px] text-slate-500 font-medium">Models: {v.models}</div>
-                    <ul className="space-y-1 text-slate-600">
-                      {v.features.map((f, i) => (
-                        <li key={i} className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <div className="text-[11px]" style={{ color: 'var(--cmd-subtle)' }}>{v.models}</div>
+                    <ul className="space-y-1" style={{ color: 'var(--cmd-muted)' }}>
+                      {v.features.map((f) => (
+                        <li key={f} className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3 h-3 shrink-0" style={{ color: 'var(--cmd-ok)' }} />
                           <span>{f}</span>
                         </li>
                       ))}
                     </ul>
-                    <div className="mt-2 bg-slate-900 rounded p-2 text-slate-300 font-mono text-[11px] overflow-x-auto">
-                      <code>{v.syntax}</code>
-                    </div>
+                    <pre
+                      className="p-2.5 rounded-lg font-mono text-[10.5px] overflow-x-auto border"
+                      style={{ background: 'var(--cmd-code-bg)', borderColor: 'rgba(255,255,255,0.08)', color: '#e2e8f0' }}
+                    >
+                      {v.syntax}
+                    </pre>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Section 4: Regulatory Frameworks */}
+          {/* Frameworks */}
           {activeDocSection === 'frameworks' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <span className="text-xs font-mono text-cyan-700 font-bold uppercase tracking-wider">Chapter 04</span>
-                <h3 className="text-xl font-bold text-slate-900 mt-1">Regulatory Standards & Ingested Knowledge Base</h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  Authoritative publications indexed with full paragraph vectors and precise page citation anchors.
-                </p>
+                <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                  04 · Regulatory Standards
+                </div>
+                <h3 className="cmd-serif text-xl mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  Supported Compliance Frameworks
+                </h3>
               </div>
 
               <div className="space-y-3">
                 {[
                   {
                     code: 'NIST SP 800-53 Rev 5',
-                    title: 'Security and Privacy Controls for Information Systems and Organizations',
-                    coverage: 'Access Control (AC), System and Communications Protection (SC), Audit and Accountability (AU)',
-                    keyControl: 'AC-4 (Information Flow Enforcement), SC-7 (Boundary Protection)',
+                    desc: 'Federal & defense security controls (AC, SC, IA, AU, CM).',
+                    key: 'AC-4 (Information Flow) · SC-7 (Boundary Protection)',
                   },
                   {
-                    code: 'CIS Controls v8.0',
-                    title: 'Center for Internet Security Critical Security Controls',
-                    coverage: 'Implementation Groups 1, 2, and 3',
-                    keyControl: 'Safeguard 4.1 (Establish and Maintain a Secure Configuration Process), 4.4 (Firewall Rules)',
+                    code: 'CIS Controls v8',
+                    desc: 'Prioritized baseline safeguards across Implementation Groups 1–3.',
+                    key: 'Safeguard 4.1 (Secure Config) · 4.4 (Firewall Rules)',
                   },
                   {
                     code: 'ISO/IEC 27001:2022',
-                    title: 'Information Security, Cybersecurity and Privacy Protection',
-                    coverage: 'Annex A Information Security Controls (93 Controls)',
-                    keyControl: 'A.8.20 (Network Security), A.8.21 (Security of Network Services), A.8.22 (Segregation of Networks)',
+                    desc: 'Information Security Management System (ISMS) Annex A controls.',
+                    key: 'A.8.20 (Network Security) · A.8.22 (Segregation)',
                   },
                   {
                     code: 'PCI-DSS v4.0',
-                    title: 'Payment Card Industry Data Security Standard',
-                    coverage: 'Requirements 1 through 12 for Cardholder Data Environments',
-                    keyControl: 'Requirement 1.2 (Network security controls are configured and maintained), 1.3 (Restrict Inbound)',
+                    desc: 'Cardholder data environment & perimeter network protection.',
+                    key: 'Req 1.2 (Network Controls) · Req 1.3 (Restrict Inbound)',
                   },
-                ].map((item, idx) => (
-                  <div key={idx} className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 text-xs">
+                ].map((item) => (
+                  <div
+                    key={item.code}
+                    className="p-4 rounded-lg border space-y-1.5"
+                    style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-cyan-800 bg-cyan-50 px-2.5 py-0.5 rounded border border-cyan-200">
+                      <span className="font-mono font-bold" style={{ color: 'var(--cmd-ink-strong)' }}>
                         {item.code}
                       </span>
-                      <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        100% Ingested in pgvector
-                      </span>
+                      <span className="font-mono text-[10px]" style={{ color: 'var(--cmd-ok)' }}>INDEXED</span>
                     </div>
-                    <div className="font-bold text-slate-900">{item.title}</div>
-                    <div className="text-slate-600 text-[11px]"><strong className="text-slate-800">Families:</strong> {item.coverage}</div>
-                    <div className="text-cyan-900 bg-cyan-50/50 p-2 rounded text-[11px] border border-cyan-100 font-mono">
-                      <strong>Audit Directives:</strong> {item.keyControl}
-                    </div>
+                    <p style={{ color: 'var(--cmd-muted)' }}>{item.desc}</p>
+                    <div className="font-mono text-[11px]" style={{ color: 'var(--cmd-ink)' }}>{item.key}</div>
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          {/* Section 5: Blockchain Evidence */}
+          {/* Blockchain Evidence */}
           {activeDocSection === 'blockchain' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <span className="text-xs font-mono text-cyan-700 font-bold uppercase tracking-wider">Chapter 05</span>
-                <h3 className="text-xl font-bold text-slate-900 mt-1">Cryptographic Blockchain Evidence Ledger</h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  SHA-256 Merkle tree verification creating non-repudiation seals for legal and military compliance.
+                <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                  05 · Evidence Ledger
+                </div>
+                <h3 className="cmd-serif text-xl mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  SHA-256 Merkle Block Specification
+                </h3>
+              </div>
+
+              <div
+                className="p-4 rounded-lg border-l-2 space-y-1"
+                style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-ok)' }}
+              >
+                <div className="font-mono text-[10.5px] font-bold flex items-center gap-1.5" style={{ color: 'var(--cmd-ok)' }}>
+                  <Lock className="w-3.5 h-3.5" /> TAMPER-EVIDENT PROVENANCE
+                </div>
+                <p className="leading-relaxed" style={{ color: 'var(--cmd-ink)' }}>
+                  Each audit hashes the raw configuration and canonical findings array into a Merkle tree root, chained sequentially from Genesis Block #0. Any retroactive change invalidates the proof.
                 </p>
               </div>
 
-              <div className="p-4 rounded-lg bg-cyan-50/80 border border-cyan-200 text-xs space-y-2">
-                <div className="font-bold text-cyan-950 flex items-center gap-1.5">
-                  <Lock className="w-4 h-4 text-cyan-700" />
-                  ★ MAIN ASSURANCE: TAMPER-PROOF AUDIT REPRODUCIBILITY
-                </div>
-                <p className="text-slate-700 leading-relaxed">
-                  Every audit produces a deterministic SHA-256 state hash binding the exact raw configuration content, normalized AST rules, identified compliance findings, and regulatory citations into a continuous Merkle chain. If any finding or configuration parameter is altered retroactively, the Merkle root changes and the block signature fails validation.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-900 p-5 text-slate-200 font-mono text-xs space-y-3">
-                <div className="text-slate-400 text-[11px] uppercase tracking-wider flex items-center justify-between">
-                  <span>Cryptographic Hashing Formula</span>
-                  <span className="text-cyan-400">SHA-256 / MERKLE-ROOT</span>
-                </div>
-                <div className="bg-slate-950 p-3 rounded text-cyan-300 text-[11px] leading-relaxed">
-                  Block_Hash = SHA256(Block_Index + Prev_Hash + Merkle_Root(Findings) + Config_Snapshot_Hash + Timestamp + Nonce)
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 text-[11px]">
-                  <div className="p-2 rounded bg-slate-800 border border-slate-700">
-                    <span className="text-slate-400 block text-[10px]">Prev Block Hash</span>
-                    <span className="text-slate-200 truncate block">0000a4b7e891c3...</span>
-                  </div>
-                  <div className="p-2 rounded bg-slate-800 border border-slate-700">
-                    <span className="text-slate-400 block text-[10px]">Current Merkle Root</span>
-                    <span className="text-cyan-300 truncate block">4f9d2a68c091be...</span>
-                  </div>
-                  <div className="p-2 rounded bg-slate-800 border border-slate-700">
-                    <span className="text-slate-400 block text-[10px]">Audit Integrity</span>
-                    <span className="text-emerald-400 font-bold block">100% UNALTERED</span>
-                  </div>
-                </div>
-              </div>
+              <pre
+                className="p-4 rounded-lg font-mono text-[11px] overflow-x-auto border"
+                style={{ background: 'var(--cmd-code-bg)', borderColor: 'rgba(255,255,255,0.08)', color: '#86efac' }}
+              >
+                {`Block_Hash = SHA256(height : prev_hash : timestamp : audit_id : merkle_root : config_hash : results_hash : auditor_id)`}
+              </pre>
 
               {onTabChange && (
-                <div className="pt-2">
-                  <button
-                    onClick={() => onTabChange('blockchain')}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all shadow-sm"
-                  >
-                    <Blocks className="w-4 h-4" />
-                    Open Live Blockchain Verifier
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => onTabChange('blockchain')}
+                  className="cmd-btn-primary px-4 py-2 text-xs"
+                >
+                  <Blocks className="w-3.5 h-3.5" /> Open Evidence Ledger <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               )}
             </div>
           )}
 
-          {/* Section 6: Deployment Runbook */}
+          {/* Deployment */}
           {activeDocSection === 'deployment' && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <span className="text-xs font-mono text-cyan-700 font-bold uppercase tracking-wider">Chapter 06</span>
-                <h3 className="text-xl font-bold text-slate-900 mt-1">Air-Gap Deployment & Local Runbook</h3>
-                <p className="text-xs text-slate-600 mt-1">
-                  Commands to start and manage your local air-gapped node on Windows / Linux.
-                </p>
+                <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                  06 · Deployment
+                </div>
+                <h3 className="cmd-serif text-xl mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                  Local & Air-Gap Runbook
+                </h3>
               </div>
 
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Terminal className="w-3.5 h-3.5 text-cyan-600" />
-                    1. Launch PostgreSQL 16 + pgvector Container
+              {[
+                ['1. Start PostgreSQL 16 + pgvector', 'docker-compose up -d postgres', 'cmd-1'],
+                ['2. Start FastAPI Backend (:8000)', 'uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload', 'cmd-2'],
+                ['3. Start React Frontend (:5173)', 'cd frontend && npm install && npm run dev', 'cmd-3'],
+              ].map(([label, cmd, key]) => (
+                <div key={key} className="space-y-1.5">
+                  <div className="font-semibold flex items-center gap-1.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                    <Terminal className="w-3.5 h-3.5" /> {label}
                   </div>
-                  <div className="bg-slate-900 rounded-lg p-3 text-slate-200 font-mono text-xs relative">
+                  <div className="relative">
                     <button
-                      onClick={() => handleCopy('docker-compose up -d postgres', 'cmd-1')}
-                      className="absolute top-2.5 right-2.5 p-1 text-slate-400 hover:text-white"
+                      type="button"
+                      onClick={() => handleCopy(cmd, key)}
+                      className="absolute top-2.5 right-2.5 p-1 rounded hover:bg-white/10"
+                      style={{ color: '#9a9a9a' }}
+                      title="Copy command"
                     >
-                      {copiedKey === 'cmd-1' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedKey === key ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
-                    <code>docker-compose up -d postgres</code>
+                    <pre
+                      className="p-3 pr-10 rounded-lg font-mono text-xs overflow-x-auto border"
+                      style={{ background: 'var(--cmd-code-bg)', borderColor: 'rgba(255,255,255,0.08)', color: '#e2e8f0' }}
+                    >
+                      {cmd}
+                    </pre>
                   </div>
                 </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Terminal className="w-3.5 h-3.5 text-cyan-600" />
-                    2. Start Sovereign FastAPI Server (Port 8000)
-                  </div>
-                  <div className="bg-slate-900 rounded-lg p-3 text-slate-200 font-mono text-xs relative">
-                    <button
-                      onClick={() => handleCopy('.\\.venv\\Scripts\\uvicorn.exe backend.main:app --host 127.0.0.1 --port 8000 --reload', 'cmd-2')}
-                      className="absolute top-2.5 right-2.5 p-1 text-slate-400 hover:text-white"
-                    >
-                      {copiedKey === 'cmd-2' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                    <code>.\.venv\Scripts\uvicorn.exe backend.main:app --host 127.0.0.1 --port 8000 --reload</code>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <Terminal className="w-3.5 h-3.5 text-cyan-600" />
-                    3. Launch React Defense Command Center (Port 5173)
-                  </div>
-                  <div className="bg-slate-900 rounded-lg p-3 text-slate-200 font-mono text-xs relative">
-                    <button
-                      onClick={() => handleCopy('cd frontend && npm run dev', 'cmd-3')}
-                      className="absolute top-2.5 right-2.5 p-1 text-slate-400 hover:text-white"
-                    >
-                      {copiedKey === 'cmd-3' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                    <code>cd frontend && npm run dev</code>
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
           )}
         </div>

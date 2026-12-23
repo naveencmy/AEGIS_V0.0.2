@@ -1,18 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
-  Blocks,
   RefreshCw,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   Copy,
   Check,
   Search,
-  ExternalLink,
-  Lock,
-  Layers,
-  FileCode2,
+  Blocks,
+  WifiOff,
 } from 'lucide-react';
 import { endpoints } from '../lib/api';
 import { cn, formatDate, copyToClipboard, getErrorMessage } from '../lib/utils';
@@ -22,14 +18,12 @@ export function BlockchainVerifier({ initialAuditId = null }) {
   const [loadingBlocks, setLoadingBlocks] = useState(false);
   const [chainStatus, setChainStatus] = useState(null);
   const [verifyingChain, setVerifyingChain] = useState(false);
+  const [chainError, setChainError] = useState(false);
 
-  // Single audit verification state
   const [auditIdInput, setAuditIdInput] = useState(initialAuditId || '');
   const [verifyResult, setVerifyResult] = useState(null);
   const [verifyingAudit, setVerifyingAudit] = useState(false);
   const [copiedKey, setCopiedKey] = useState(null);
-
-  // Simulation mode
   const [simulateTamper, setSimulateTamper] = useState(false);
 
   const loadBlocks = async () => {
@@ -37,8 +31,8 @@ export function BlockchainVerifier({ initialAuditId = null }) {
     try {
       const res = await endpoints.listBlockchainBlocks({ limit: 50 });
       setBlocks(Array.isArray(res.data) ? res.data : []);
-    } catch (err) {
-      console.error('Failed to load blockchain blocks:', err);
+    } catch {
+      setBlocks([]);
     } finally {
       setLoadingBlocks(false);
     }
@@ -46,11 +40,13 @@ export function BlockchainVerifier({ initialAuditId = null }) {
 
   const handleVerifyChain = async () => {
     setVerifyingChain(true);
+    setChainError(false);
     try {
       const res = await endpoints.verifyChain();
       setChainStatus(res.data);
-    } catch (err) {
-      console.error('Failed to verify chain:', err);
+    } catch {
+      setChainStatus(null);
+      setChainError(true);
     } finally {
       setVerifyingChain(false);
     }
@@ -79,6 +75,7 @@ export function BlockchainVerifier({ initialAuditId = null }) {
     loadBlocks();
     handleVerifyChain();
     if (initialAuditId) {
+      setAuditIdInput(initialAuditId);
       handleVerifyAudit(initialAuditId);
     }
   }, [initialAuditId]);
@@ -87,270 +84,317 @@ export function BlockchainVerifier({ initialAuditId = null }) {
     const ok = await copyToClipboard(text);
     if (ok) {
       setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
+      setTimeout(() => setCopiedKey(null), 1800);
     }
   };
 
-  const isChainValid = simulateTamper ? false : chainStatus?.is_valid;
-  const totalBlocks = blocks.length || chainStatus?.total_blocks || 1;
+  const hasStatus = chainStatus !== null;
+  const isOffline = !hasStatus && chainError && !simulateTamper;
+  const isChainValid = simulateTamper ? false : Boolean(chainStatus?.is_valid);
+  const totalBlocks = blocks.length || chainStatus?.total_blocks || 0;
+
+  const statusColor = isOffline
+    ? 'var(--cmd-warn)'
+    : isChainValid
+    ? 'var(--cmd-ok)'
+    : 'var(--cmd-crit)';
 
   return (
-    <div className="space-y-6">
-      {/* ── Page Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
+    <div className="space-y-5">
+      {/* ── Header ── */}
+      <div
+        className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 pb-4 border-b"
+        style={{ borderColor: 'var(--cmd-border)' }}
+      >
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Cryptographic Evidence Ledger
-          </h1>
-          <p className="text-sm text-slate-500 mt-1 font-normal">
-            Cryptographically verifiable audit evidence anchored into SHA-256 Merkle chain blocks.
+          <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] mb-1" style={{ color: 'var(--cmd-subtle)' }}>
+            Evidence Ledger
+          </div>
+          <p className="text-sm" style={{ color: 'var(--cmd-muted)' }}>
+            Tamper-evident audit proofs anchored into SHA-256 Merkle chain blocks.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Tamper Simulation Toggle */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            onClick={() => setSimulateTamper(!simulateTamper)}
-            className={cn(
-              'px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors shadow-sm',
+            type="button"
+            onClick={() => setSimulateTamper((v) => !v)}
+            className="cmd-btn-secondary px-3 py-2 text-xs font-medium"
+            style={
               simulateTamper
-                ? 'bg-amber-100 border-amber-300 text-amber-900'
-                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-            )}
+                ? { borderColor: 'var(--cmd-warn)', color: 'var(--cmd-warn)' }
+                : undefined
+            }
           >
-            {simulateTamper ? '⚠️ SIMULATION ACTIVE' : 'Simulate Tamper Test'}
+            {simulateTamper ? 'Simulation Active' : 'Simulate Tamper'}
           </button>
-
           <button
+            type="button"
             onClick={() => {
               loadBlocks();
               handleVerifyChain();
             }}
             disabled={loadingBlocks || verifyingChain}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors shadow-sm disabled:opacity-50"
+            className="cmd-btn-secondary px-3 py-2 text-xs font-medium disabled:opacity-50"
           >
             <RefreshCw className={cn('w-3.5 h-3.5', (loadingBlocks || verifyingChain) && 'animate-spin')} />
-            Re-verify Chain
+            Re-verify
           </button>
         </div>
       </div>
 
-      {/* ── Chain Integrity Verification Hero Card ── */}
-      <div
-        className={cn(
-          'rounded-xl border p-6 shadow-sm transition-all',
-          isChainValid
-            ? 'bg-emerald-50/50 border-emerald-200'
-            : 'bg-red-50/50 border-red-200'
-        )}
-      >
+      {/* ── Chain Integrity Hero ── */}
+      <div className="cmd-glass p-5" style={{ borderColor: isOffline ? 'var(--cmd-border)' : statusColor }}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-4">
             <div
-              className={cn(
-                'w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm',
-                isChainValid
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-red-600 text-white'
-              )}
+              className="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0"
+              style={{
+                background: 'var(--cmd-active-bg)',
+                borderColor: 'var(--cmd-border-strong)',
+                color: statusColor,
+              }}
             >
-              {isChainValid ? <ShieldCheck className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
+              {isOffline ? (
+                <WifiOff className="w-5 h-5" />
+              ) : isChainValid ? (
+                <ShieldCheck className="w-5 h-5" />
+              ) : (
+                <AlertTriangle className="w-5 h-5" />
+              )}
             </div>
 
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Evidence Ledger Integrity
+              <div className="flex flex-wrap items-center gap-2 mb-1">
+                <span className="text-[10.5px] font-mono uppercase tracking-[0.12em]" style={{ color: 'var(--cmd-subtle)' }}>
+                  Chain Integrity
                 </span>
-                <span
-                  className={cn(
-                    'text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase',
-                    isChainValid
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                      : 'bg-red-100 text-red-800 border-red-300'
-                  )}
-                >
-                  {isChainValid ? 'VERIFIED' : 'TAMPERED / CORRUPTED'}
+                <span className="cmd-pill px-2 py-0.5 text-[10px] font-mono font-bold" style={{ color: statusColor }}>
+                  {isOffline ? 'API OFFLINE' : isChainValid ? 'VERIFIED' : 'TAMPERED'}
                 </span>
               </div>
 
-              <h2 className="text-lg font-bold text-slate-900">
-                {isChainValid
-                  ? `${totalBlocks} / ${totalBlocks} Blocks Mathematically Valid · Zero Tampering Detected`
-                  : 'Cryptographic Hash Discrepancy Detected in Block Chain'}
+              <h2 className="cmd-serif text-lg" style={{ color: 'var(--cmd-ink-strong)' }}>
+                {isOffline
+                  ? 'Ledger service unreachable — start the backend to verify blocks'
+                  : isChainValid
+                  ? `${totalBlocks} / ${totalBlocks} Blocks Valid · Zero Tampering Detected`
+                  : 'Cryptographic Hash Discrepancy Detected'}
               </h2>
 
-              <p className="text-xs text-slate-600 mt-1 font-normal">
-                {isChainValid
-                  ? 'Every committed configuration snapshot and compliance audit result matches its anchored SHA-256 Merkle root.'
-                  : 'Local hash verification failed. Previous block hash pointer broken.'}
+              <p className="text-xs mt-1" style={{ color: 'var(--cmd-muted)' }}>
+                {isOffline
+                  ? 'Run the FastAPI server or connect the Cloudflare Worker API to inspect live Merkle proofs.'
+                  : isChainValid
+                  ? 'Every committed snapshot and compliance result matches its SHA-256 Merkle root.'
+                  : simulateTamper
+                  ? 'Simulation mode active: local display override only — backend ledger is untouched.'
+                  : 'Previous block hash pointer mismatch detected.'}
               </p>
             </div>
           </div>
 
-          <div className="text-right shrink-0">
-            <span className="text-[11px] font-mono text-slate-500 block">Genesis Block:</span>
-            <span className="font-mono text-xs font-semibold text-slate-800">
-              {chainStatus?.genesis_block_hash ? `${chainStatus.genesis_block_hash.slice(0, 16)}...` : 'b8ef1e805a88...'}
-            </span>
-          </div>
+          {chainStatus?.genesis_block_hash && (
+            <div className="text-left sm:text-right shrink-0">
+              <div className="text-[10px] font-mono uppercase" style={{ color: 'var(--cmd-subtle)' }}>Genesis Hash</div>
+              <div className="font-mono text-xs font-semibold mt-0.5" style={{ color: 'var(--cmd-ink-strong)' }}>
+                {chainStatus.genesis_block_hash.slice(0, 14)}…
+              </div>
+            </div>
+          )}
         </div>
-
-        {simulateTamper && (
-          <div className="mt-4 pt-3 border-t border-amber-200/80 text-xs text-amber-900 font-medium flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>
-              <strong>SIMULATION MODE:</strong> Local hash alteration active for testing evaluation. This is not real backend corruption.
-            </span>
-          </div>
-        )}
       </div>
 
-      {/* ── Single Audit Verification Form ── */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+      {/* ── Single Audit Proof Lookup ── */}
+      <div className="cmd-glass p-5 space-y-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">Audit Proof Lookup</h3>
-          <p className="text-xs text-slate-500 font-normal">
-            Verify whether a specific compliance audit has been anchored into the immutable ledger.
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--cmd-ink-strong)' }}>
+            Audit Proof Lookup
+          </h3>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--cmd-muted)' }}>
+            Verify whether a specific audit run is anchored and unaltered in the ledger.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
           <input
             type="text"
             value={auditIdInput}
             onChange={(e) => setAuditIdInput(e.target.value)}
-            placeholder="Enter Audit Job UUID (e.g. 7d51865a-c128-4b84-a227-7187f8be07a8)"
-            className="flex-1 w-full rounded-md border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-mono text-slate-900 placeholder-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none"
+            placeholder="Enter Audit Job UUID…"
+            className="flex-1 rounded-lg border px-3.5 py-2 text-xs font-mono focus:outline-none"
+            style={{
+              background: 'var(--cmd-active-bg)',
+              borderColor: 'var(--cmd-border)',
+              color: 'var(--cmd-ink-strong)',
+            }}
           />
           <button
+            type="button"
             onClick={() => handleVerifyAudit()}
             disabled={verifyingAudit || !auditIdInput.trim()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-md bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+            className="cmd-btn-primary px-5 py-2 text-xs shrink-0"
           >
             {verifyingAudit ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Verifying...
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Verifying…
               </>
             ) : (
               <>
-                <Search className="w-3.5 h-3.5" /> Verify Audit Proof
+                <Search className="w-3.5 h-3.5" /> Verify Proof
               </>
             )}
           </button>
         </div>
 
-        {/* Verification Result Card */}
         {verifyResult && (
           <div
-            className={cn(
-              'p-4 rounded-lg border text-xs space-y-2 mt-2',
-              verifyResult.is_valid
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-amber-50 border-amber-200 text-amber-900'
-            )}
+            className="p-3.5 rounded-lg border text-xs space-y-1"
+            style={{
+              background: 'var(--cmd-active-bg)',
+              borderColor: verifyResult.is_valid ? 'var(--cmd-ok)' : 'var(--cmd-warn)',
+              color: 'var(--cmd-ink)',
+            }}
           >
-            <div className="flex items-center justify-between font-bold">
-              <span className="flex items-center gap-1.5 uppercase text-[11px]">
-                {verifyResult.is_valid ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                )}
-                {verifyResult.is_valid ? 'Proof Validated' : 'Audit Not Anchored'}
+            <div className="flex items-center justify-between font-mono text-[11px] font-bold">
+              <span
+                className="inline-flex items-center gap-1.5"
+                style={{ color: verifyResult.is_valid ? 'var(--cmd-ok)' : 'var(--cmd-warn)' }}
+              >
+                {verifyResult.is_valid ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                {verifyResult.is_valid ? 'PROOF VALIDATED' : 'NOT VERIFIED'}
               </span>
-              <span className="font-mono text-[11px] text-slate-500">
-                Height: #{verifyResult.block_height ?? 1}
-              </span>
+              {verifyResult.block_height != null && (
+                <span style={{ color: 'var(--cmd-muted)' }}>Height #{verifyResult.block_height}</span>
+              )}
             </div>
-            <p>{verifyResult.message || 'Audit cryptographic hash matches block in evidence ledger.'}</p>
+            <p style={{ color: 'var(--cmd-muted)' }}>
+              {verifyResult.message || 'Cryptographic hash matches committed block.'}
+            </p>
           </div>
         )}
       </div>
 
-      {/* ── Chronological Blocks Table ── */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+      {/* ── Committed Blocks Table ── */}
+      <div className="cmd-glass overflow-hidden">
+        <div
+          className="px-5 py-4 border-b flex items-center justify-between"
+          style={{ borderColor: 'var(--cmd-border)' }}
+        >
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Committed Ledger Blocks</h3>
-            <p className="text-xs text-slate-500 font-normal">Sequential SHA-256 Merkle blocks anchored in local PostgreSQL</p>
+            <h3 className="cmd-serif text-base" style={{ color: 'var(--cmd-ink-strong)' }}>
+              Committed Ledger Blocks
+            </h3>
+            <p className="text-xs" style={{ color: 'var(--cmd-muted)' }}>
+              Sequential SHA-256 Merkle blocks
+            </p>
           </div>
-          <span className="text-xs font-mono font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-            {blocks.length} Blocks
+          <span className="cmd-pill px-2.5 py-0.5 text-[10.5px] font-mono">
+            {blocks.length} blocks
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">Height</th>
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4">Audit ID</th>
-                <th className="py-3 px-4">Merkle Root</th>
-                <th className="py-3 px-4">Block Hash</th>
-                <th className="py-3 px-4">Prev Hash</th>
-                <th className="py-3 px-4">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {blocks.map((b) => (
-                <tr key={b.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                    #{b.block_height}
-                  </td>
-                  <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
-                    {formatDate(b.timestamp)}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-600">
-                    {b.audit_job_id ? `${b.audit_job_id.slice(0, 8)}...` : 'Genesis'}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-800">
-                    <div className="flex items-center gap-1.5">
-                      <span>{b.merkle_root.slice(0, 10)}...</span>
-                      <button
-                        onClick={() => handleCopy(b.merkle_root, `mr-${b.id}`)}
-                        className="text-slate-400 hover:text-slate-600"
-                        title="Copy Merkle Root"
-                      >
-                        {copiedKey === `mr-${b.id}` ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3 h-3" />
-                        )}
-                      </button>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-800">
-                    <div className="flex items-center gap-1.5">
-                      <span>{b.block_hash.slice(0, 10)}...</span>
-                      <button
-                        onClick={() => handleCopy(b.block_hash, `bh-${b.id}`)}
-                        className="text-slate-400 hover:text-slate-600"
-                        title="Copy Block Hash"
-                      >
-                        {copiedKey === `bh-${b.id}` ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3 h-3" />
-                        )}
-                      </button>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-400">
-                    {b.prev_block_hash.slice(0, 8)}...
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {b.status}
-                    </span>
-                  </td>
+        {blocks.length === 0 ? (
+          <div className="p-12 text-center">
+            <Blocks className="w-9 h-9 mx-auto mb-2.5" style={{ color: 'var(--cmd-subtle)' }} />
+            <div className="text-sm font-semibold" style={{ color: 'var(--cmd-ink-strong)' }}>
+              No Blocks Loaded
+            </div>
+            <p className="text-xs mt-1" style={{ color: 'var(--cmd-muted)' }}>
+              {isOffline
+                ? 'Connect the backend API to view anchored blocks.'
+                : 'Run an audit to mint your first evidence block.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr
+                  className="border-b font-mono uppercase tracking-wider text-[10px]"
+                  style={{
+                    background: 'var(--cmd-active-bg)',
+                    borderColor: 'var(--cmd-border)',
+                    color: 'var(--cmd-subtle)',
+                  }}
+                >
+                  <th className="py-3 px-4">Height</th>
+                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4">Audit ID</th>
+                  <th className="py-3 px-4">Merkle Root</th>
+                  <th className="py-3 px-4">Block Hash</th>
+                  <th className="py-3 px-4">Prev Hash</th>
+                  <th className="py-3 px-4">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {blocks.map((b) => (
+                  <tr
+                    key={b.id}
+                    className="border-b transition-colors"
+                    style={{ borderColor: 'var(--cmd-border)', color: 'var(--cmd-ink)' }}
+                  >
+                    <td className="py-3 px-4 font-mono font-bold" style={{ color: 'var(--cmd-ink-strong)' }}>
+                      #{b.block_height}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap" style={{ color: 'var(--cmd-muted)' }}>
+                      {formatDate(b.timestamp)}
+                    </td>
+                    <td className="py-3 px-4 font-mono" style={{ color: 'var(--cmd-muted)' }}>
+                      {b.audit_job_id ? `${b.audit_job_id.slice(0, 8)}…` : 'Genesis'}
+                    </td>
+                    <td className="py-3 px-4 font-mono">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{b.merkle_root.slice(0, 10)}…</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(b.merkle_root, `mr-${b.id}`)}
+                          className="opacity-65 hover:opacity-100"
+                          title="Copy Merkle Root"
+                        >
+                          {copiedKey === `mr-${b.id}` ? (
+                            <Check className="w-3 h-3" style={{ color: 'var(--cmd-ok)' }} />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </button>
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-mono">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{b.block_hash.slice(0, 10)}…</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(b.block_hash, `bh-${b.id}`)}
+                          className="opacity-65 hover:opacity-100"
+                          title="Copy Block Hash"
+                        >
+                          {copiedKey === `bh-${b.id}` ? (
+                            <Check className="w-3 h-3" style={{ color: 'var(--cmd-ok)' }} />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </button>
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-mono" style={{ color: 'var(--cmd-subtle)' }}>
+                      {b.prev_block_hash.slice(0, 8)}…
+                    </td>
+                    <td className="py-3 px-4">
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] font-mono uppercase font-semibold"
+                        style={{ color: 'var(--cmd-ok)' }}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--cmd-ok)' }} />
+                        {b.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

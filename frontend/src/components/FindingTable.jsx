@@ -1,40 +1,42 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ChevronDown,
   ChevronRight,
-  ShieldAlert,
   Search,
   Code2,
   Wrench,
   BookOpen,
-  Filter,
   X,
   Copy,
   Check,
   CheckCircle2,
-  AlertTriangle,
   ExternalLink,
+  RotateCcw,
 } from 'lucide-react';
-import { cn, copyToClipboard } from '../lib/utils';
+import { copyToClipboard } from '../lib/utils';
 import SeverityBadge from './SeverityBadge';
-import CitationBanner from './CitationBanner';
 
 const SEVERITY_ORDER = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+const SCORE_IMPACT = { CRITICAL: -25, HIGH: -15, MEDIUM: -8, LOW: -3 };
 
 export function FindingTable({ findings = [] }) {
-  const [expandedId, setExpandedId] = useState(null);
+  const [expandedId, setExpandedId] = useState(findings[0]?.id ?? null);
   const [searchQuery, setSearchQuery] = useState('');
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [frameworkFilter, setFrameworkFilter] = useState('ALL');
   const [copiedKey, setCopiedKey] = useState(null);
 
+  useEffect(() => {
+    setExpandedId(findings[0]?.id ?? null);
+  }, [findings]);
+
   const uniqueFrameworks = useMemo(
-    () => Array.from(new Set(findings.map((f) => f.framework))),
+    () => Array.from(new Set(findings.map((f) => f.framework).filter(Boolean))),
     [findings]
   );
 
   const filteredFindings = useMemo(() => {
-    const q = searchQuery.toLowerCase();
+    const q = searchQuery.toLowerCase().trim();
     return findings
       .filter((f) => {
         const matchSearch =
@@ -43,23 +45,25 @@ export function FindingTable({ findings = [] }) {
           f.control_id?.toLowerCase().includes(q) ||
           f.device_rule_reference?.toLowerCase().includes(q) ||
           f.finding_description?.toLowerCase().includes(q);
-
         const matchSev = severityFilter === 'ALL' || f.severity?.toUpperCase() === severityFilter;
         const matchFw = frameworkFilter === 'ALL' || f.framework === frameworkFilter;
-
         return matchSearch && matchSev && matchFw;
       })
-      .sort((a, b) => (SEVERITY_ORDER[a.severity?.toUpperCase()] ?? 4) - (SEVERITY_ORDER[b.severity?.toUpperCase()] ?? 4));
+      .sort(
+        (a, b) =>
+          (SEVERITY_ORDER[a.severity?.toUpperCase()] ?? 4) -
+          (SEVERITY_ORDER[b.severity?.toUpperCase()] ?? 4)
+      );
   }, [findings, searchQuery, severityFilter, frameworkFilter]);
 
-  const toggleExpand = (id) =>
-    setExpandedId(expandedId === id ? null : id);
+  const hasFilters = searchQuery || severityFilter !== 'ALL' || frameworkFilter !== 'ALL';
 
   const handleCopy = async (text, key) => {
-    const success = await copyToClipboard(text);
-    if (success) {
+    if (!text) return;
+    const ok = await copyToClipboard(text);
+    if (ok) {
       setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
+      setTimeout(() => setCopiedKey(null), 1800);
     }
   };
 
@@ -71,231 +75,291 @@ export function FindingTable({ findings = [] }) {
 
   return (
     <div className="space-y-4">
-      {/* ── Filter Toolbar ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+      {/* ── Filter Bar ── */}
+      <div className="cmd-glass p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 pointer-events-none"
+            style={{ color: 'var(--cmd-subtle)' }}
+          />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search findings, control IDs, rules..."
-            className="w-full rounded-md border border-slate-300 bg-slate-50 pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none"
+            placeholder="Search control IDs, rules, findings…"
+            className="w-full rounded-lg border pl-9 pr-3 py-1.5 text-xs focus:outline-none"
+            style={{
+              background: 'var(--cmd-active-bg)',
+              borderColor: 'var(--cmd-border)',
+              color: 'var(--cmd-ink-strong)',
+            }}
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Severity Pills */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-md text-xs font-semibold">
-            {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((sev) => (
-              <button
-                key={sev}
-                onClick={() => setSeverityFilter(sev)}
-                className={cn(
-                  'px-2.5 py-1 rounded transition-colors text-[11px]',
-                  severityFilter === sev
-                    ? 'bg-white text-slate-900 shadow-sm font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                {sev}
-              </button>
-            ))}
+          <div
+            className="inline-flex p-0.5 rounded-lg border"
+            style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}
+          >
+            {['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((sev) => {
+              const active = severityFilter === sev;
+              return (
+                <button
+                  key={sev}
+                  type="button"
+                  onClick={() => setSeverityFilter(sev)}
+                  className="px-2.5 py-1 rounded-md text-[10.5px] font-mono font-semibold transition-all"
+                  style={{
+                    background: active ? 'var(--cmd-ink-strong)' : 'transparent',
+                    color: active ? 'var(--cmd-bg)' : 'var(--cmd-muted)',
+                  }}
+                >
+                  {sev}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Framework Select */}
-          <select
-            value={frameworkFilter}
-            onChange={(e) => setFrameworkFilter(e.target.value)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none"
-          >
-            <option value="ALL">All Frameworks</option>
-            {uniqueFrameworks.map((fw) => (
-              <option key={fw} value={fw}>{fw}</option>
-            ))}
-          </select>
-
-          {(searchQuery || severityFilter !== 'ALL' || frameworkFilter !== 'ALL') && (
-            <button
-              onClick={clearFilters}
-              className="text-xs text-slate-500 hover:text-slate-800 px-2 py-1 flex items-center gap-1"
+          {uniqueFrameworks.length > 0 && (
+            <select
+              value={frameworkFilter}
+              onChange={(e) => setFrameworkFilter(e.target.value)}
+              className="rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none"
+              style={{
+                background: 'var(--cmd-active-bg)',
+                borderColor: 'var(--cmd-border)',
+                color: 'var(--cmd-ink-strong)',
+              }}
             >
-              <X className="w-3.5 h-3.5" /> Clear
+              <option value="ALL">All Frameworks</option>
+              {uniqueFrameworks.map((fw) => (
+                <option key={fw} value={fw}>{fw}</option>
+              ))}
+            </select>
+          )}
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="cmd-btn-secondary px-2.5 py-1.5 text-[11px]"
+            >
+              <X className="w-3 h-3" /> Clear
             </button>
           )}
         </div>
       </div>
 
-      {/* ── Findings Count & List ── */}
-      <div className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
-        Identified Regulatory Violations ({filteredFindings.length} of {findings.length})
+      {/* ── Section Count ── */}
+      <div
+        className="text-[10.5px] font-mono uppercase tracking-[0.14em] px-1"
+        style={{ color: 'var(--cmd-subtle)' }}
+      >
+        Violations ({filteredFindings.length} of {findings.length})
       </div>
 
       {filteredFindings.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center shadow-sm">
-          <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto mb-2" />
-          <div className="text-sm font-bold text-slate-800">No Violations Found</div>
-          <p className="text-xs text-slate-500 mt-1">
-            No findings match your active filter criteria.
+        <div className="cmd-glass p-12 text-center">
+          <CheckCircle2 className="w-9 h-9 mx-auto mb-2.5" style={{ color: 'var(--cmd-ok)' }} />
+          <div className="text-sm font-semibold" style={{ color: 'var(--cmd-ink-strong)' }}>
+            No Matching Violations
+          </div>
+          <p className="text-xs mt-1" style={{ color: 'var(--cmd-muted)' }}>
+            {findings.length === 0
+              ? 'This device passed all evaluated compliance checks.'
+              : 'Adjust your search or severity filters to view findings.'}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredFindings.map((f, idx) => {
-            const isExpanded = expandedId === f.id || idx === 0;
+          {filteredFindings.map((f) => {
+            const isExpanded = expandedId === f.id;
+            const sevKey = (f.severity || 'LOW').toUpperCase();
+            const impact = SCORE_IMPACT[sevKey] ?? -3;
+            const steps = Array.isArray(f.remediation_steps) ? f.remediation_steps : [];
+            const rollback = Array.isArray(f.rollback_steps) ? f.rollback_steps : [];
 
             return (
-              <div
-                key={f.id}
-                className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden transition-all hover:border-slate-300"
-              >
-                {/* Finding Header */}
-                <div
-                  onClick={() => toggleExpand(f.id)}
-                  className="p-4 cursor-pointer flex items-start justify-between gap-4 select-none hover:bg-slate-50/50 transition-colors"
+              <div key={f.id} className="cmd-glass overflow-hidden">
+                {/* Accordion Header */}
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(isExpanded ? null : f.id)}
+                  className="w-full p-4 text-left flex items-start justify-between gap-4 transition-colors"
+                  style={{ background: isExpanded ? 'var(--cmd-active-bg)' : 'transparent' }}
                 >
-                  <div className="flex items-start gap-3">
-                    <button
-                      className="mt-0.5 text-slate-400 hover:text-slate-600"
-                      aria-label="Toggle details"
-                    >
-                      {isExpanded ? (
-                        <ChevronDown className="w-4 h-4" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4" />
-                      )}
-                    </button>
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="mt-0.5 shrink-0" style={{ color: 'var(--cmd-subtle)' }}>
+                      {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                    </span>
 
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <SeverityBadge severity={f.severity} />
-                        <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                        <SeverityBadge severity={sevKey} />
+                        <span
+                          className="font-mono text-[11px] font-bold px-2 py-0.5 rounded border"
+                          style={{
+                            background: 'var(--cmd-active-bg)',
+                            borderColor: 'var(--cmd-border)',
+                            color: 'var(--cmd-ink-strong)',
+                          }}
+                        >
                           {f.control_id}
                         </span>
-                        <span className="text-xs font-semibold text-slate-600">
+                        <span className="text-[11px] font-mono" style={{ color: 'var(--cmd-muted)' }}>
                           {f.framework}
-                        </span>
-                        <span className="cyber-key-pill text-[10px]">
-                          ★ KEY POINT
                         </span>
                       </div>
 
-                      <h4 className="text-sm font-bold text-slate-900">
+                      <h4 className="text-sm font-semibold" style={{ color: 'var(--cmd-ink-strong)' }}>
                         {f.finding_title || 'Non-Compliant Rule Assertion'}
                       </h4>
 
-                      <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                      {!isExpanded && f.finding_description && (
+                        <p className="text-xs mt-1 line-clamp-1" style={{ color: 'var(--cmd-muted)' }}>
+                          {f.finding_description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <span
+                    className="shrink-0 font-mono text-[11px] font-semibold px-2 py-0.5 rounded border"
+                    style={{
+                      color: sevKey === 'LOW' ? 'var(--cmd-warn)' : 'var(--cmd-crit)',
+                      borderColor: 'var(--cmd-border)',
+                      background: 'var(--cmd-active-bg)',
+                    }}
+                  >
+                    {impact} pts
+                  </span>
+                </button>
+
+                {/* Accordion Body */}
+                {isExpanded && (
+                  <div
+                    className="px-5 py-4 border-t space-y-4 text-xs"
+                    style={{ borderColor: 'var(--cmd-border)' }}
+                  >
+                    {f.finding_description && (
+                      <p className="leading-relaxed" style={{ color: 'var(--cmd-ink)' }}>
                         {f.finding_description}
                       </p>
-                    </div>
-                  </div>
+                    )}
 
-                  <div className="shrink-0 text-right">
-                    <span className="inline-block text-[11px] font-mono font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                      Score Impact: -15%
-                    </span>
-                  </div>
-                </div>
-
-                {/* Collapsible Body Details */}
-                {isExpanded && (
-                  <div className="px-5 pb-5 pt-3 border-t border-slate-100 space-y-4 text-xs bg-slate-50/40">
-                    {/* Main Impact Callout - Highlighted */}
-                    <div className="p-3 rounded-lg bg-gradient-to-r from-cyan-50/70 via-white to-blue-50/40 border border-cyan-200 shadow-2xs flex items-start gap-3">
-                      <span className="cyber-key-pill shrink-0 mt-0.5">
-                        ★ CORE RISK
-                      </span>
-                      <div className="text-slate-800 leading-relaxed font-sans">
-                        <strong className="text-cyan-900 font-bold mr-1">Main Vulnerability Impact:</strong>
-                        {f.finding_description}
-                      </div>
-                    </div>
-
-                    {/* Raw Violating Device Rule */}
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        <span className="flex items-center gap-1.5">
-                          <Code2 className="w-3.5 h-3.5 text-slate-500" />
-                          Violating Configuration Statement
-                        </span>
-                        <button
-                          onClick={() => handleCopy(f.device_rule_reference, `rule-${f.id}`)}
-                          className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 transition-colors"
-                        >
-                          {copiedKey === `rule-${f.id}` ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" /> Copy Rule
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-slate-900 text-red-300 font-mono text-xs overflow-x-auto border border-slate-800 shadow-inner">
-                        <span className="text-slate-500 select-none">! Target statement:</span><br />
-                        {f.device_rule_reference}
-                      </div>
-                    </div>
-
-                    {/* Authoritative Citation Banner */}
-                    <div>
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5 text-cyan-600" />
-                        Authoritative Regulatory Grounding
-                      </div>
-
-                      <CitationBanner
-                        isVerified={true}
-                        framework={f.framework}
-                        controlId={f.control_id}
-                        section={f.citation_section || f.citation_source}
-                        page={f.citation_page}
-                        url={f.citation_url}
-                      />
-                    </div>
-
-                    {/* Step-by-Step Remediation Plan */}
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        <span className="flex items-center gap-1.5 text-emerald-800 font-bold">
-                          <Wrench className="w-3.5 h-3.5 text-emerald-600" /> Hardened Remediation Action
-                        </span>
-                        <button
-                          onClick={() => handleCopy(f.remediation, `rem-${f.id}`)}
-                          className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 transition-colors"
-                        >
-                          {copiedKey === `rem-${f.id}` ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" /> Copy Fix
-                            </>
-                          )}
-                        </button>
-                      </div>
-
-                      <div className="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-300 text-slate-800 leading-relaxed font-sans shadow-2xs">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="cyber-key-pill bg-emerald-800 text-emerald-200 border-emerald-500">
-                            ★ MAIN DIRECTIVE
+                    {/* Violating Config Rule */}
+                    {f.device_rule_reference && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[10.5px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-subtle)' }}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Code2 className="w-3.5 h-3.5" /> Violating Statement
                           </span>
-                          <span className="text-xs font-bold text-emerald-950">Immediate Corrective Measure</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(f.device_rule_reference, `rule-${f.id}`)}
+                            className="inline-flex items-center gap-1 hover:underline"
+                            style={{ color: 'var(--cmd-muted)' }}
+                          >
+                            {copiedKey === `rule-${f.id}` ? <Check className="w-3 h-3" style={{ color: 'var(--cmd-ok)' }} /> : <Copy className="w-3 h-3" />}
+                            {copiedKey === `rule-${f.id}` ? 'Copied' : 'Copy'}
+                          </button>
                         </div>
-                        <p className="mb-3 font-semibold text-slate-900 text-xs">{f.remediation}</p>
-                        <div className="p-2.5 rounded-lg bg-slate-900 text-cyan-300 font-mono text-[11px] overflow-x-auto border border-cyan-900/60 shadow-inner">
-                          <span className="text-slate-500">! Recommended Remediation Syntax</span>
-                          <br />
-                          <span className="text-red-400 font-bold">no {f.device_rule_reference}</span>
-                          <br />
-                          <span className="text-emerald-400 font-bold">! Apply explicit least-privilege destination ACL rule</span>
+                        <pre
+                          className="p-3 rounded-lg font-mono text-xs overflow-x-auto border"
+                          style={{
+                            background: 'var(--cmd-code-bg)',
+                            borderColor: 'rgba(255,255,255,0.08)',
+                            color: '#fca5a5',
+                          }}
+                        >
+                          {f.device_rule_reference}
+                        </pre>
+                      </div>
+                    )}
+
+                    {/* Grounded Citation */}
+                    <div
+                      className="p-3 rounded-lg border flex flex-wrap items-center justify-between gap-2"
+                      style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--cmd-ok)' }} />
+                        <span className="truncate" style={{ color: 'var(--cmd-ink)' }}>
+                          <strong>{f.citation_source || f.framework}</strong>
+                          {f.citation_section ? ` · ${f.citation_section}` : ''}
+                          {f.citation_page ? ` · p.${f.citation_page}` : ''}
+                        </span>
+                      </div>
+                      {f.citation_url && (
+                        <a
+                          href={f.citation_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[10.5px] hover:underline shrink-0"
+                          style={{ color: 'var(--cmd-ok)' }}
+                        >
+                          Source <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+
+                    {/* Remediation Playbook */}
+                    {(f.remediation || steps.length > 0) && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-[10.5px] font-mono uppercase tracking-wider" style={{ color: 'var(--cmd-ok)' }}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Wrench className="w-3.5 h-3.5" /> Remediation
+                            {f.estimated_minutes ? ` · ~${f.estimated_minutes} min` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(f.remediation || steps.join('\n'), `rem-${f.id}`)}
+                            className="inline-flex items-center gap-1 hover:underline"
+                            style={{ color: 'var(--cmd-muted)' }}
+                          >
+                            {copiedKey === `rem-${f.id}` ? <Check className="w-3 h-3" style={{ color: 'var(--cmd-ok)' }} /> : <Copy className="w-3 h-3" />}
+                            {copiedKey === `rem-${f.id}` ? 'Copied' : 'Copy Fix'}
+                          </button>
+                        </div>
+
+                        <div
+                          className="p-3.5 rounded-lg border space-y-2.5"
+                          style={{ background: 'var(--cmd-active-bg)', borderColor: 'var(--cmd-border)' }}
+                        >
+                          {f.remediation && (
+                            <p className="leading-relaxed" style={{ color: 'var(--cmd-ink-strong)' }}>
+                              {f.remediation}
+                            </p>
+                          )}
+
+                          {steps.length > 0 && (
+                            <pre
+                              className="p-3 rounded-lg font-mono text-[11px] overflow-x-auto border"
+                              style={{
+                                background: 'var(--cmd-code-bg)',
+                                borderColor: 'rgba(255,255,255,0.08)',
+                                color: '#86efac',
+                              }}
+                            >
+                              {steps.join('\n')}
+                            </pre>
+                          )}
+
+                          {f.verification_command && (
+                            <div className="text-[11px] font-mono" style={{ color: 'var(--cmd-muted)' }}>
+                              Verify: <span style={{ color: 'var(--cmd-ink-strong)' }}>{f.verification_command}</span>
+                            </div>
+                          )}
+
+                          {rollback.length > 0 && (
+                            <div className="text-[11px] font-mono flex items-start gap-1.5" style={{ color: 'var(--cmd-subtle)' }}>
+                              <RotateCcw className="w-3 h-3 mt-0.5 shrink-0" />
+                              <span>Rollback: {rollback.join(' ; ')}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 )}
               </div>
